@@ -21,7 +21,7 @@ full statement.
 
 KavziTrader uses a **Brain-Spine** split. The Brain is a tiered pipeline that decides *whether* and *what* to trade. The Spine is deterministic async Python that decides *how* and *when* to execute safely.
 
-- **The Brain**: a rule-based Scout, then an Analyst LLM, then a Trader LLM. Both LLMs run through OpenRouter via PydanticAI.
+- **The Brain**: a rule-based Scout, then an Analyst LLM, then a Trader LLM. Both LLMs use Anthropic directly via PydanticAI by default. OpenRouter is configurable per agent.
 - **The Spine**: pre-trade filters (funding, liquidity, correlation, volatility, Fear & Greed, spike cooldown), ATR-based risk validation, an execution engine and position management.
 - **Order flow and external data**: funding rate and open interest per symbol, plus market-wide sentiment (DVOL, put/call ratio, Fear & Greed).
 - **Event sourcing**: decisions and orders go to Redis Streams as an audit trail.
@@ -42,11 +42,11 @@ KavziTrader uses a **Brain-Spine** split. The Brain is a tiered pipeline that de
 
 Trading runs on 15m candles of USDT-M perpetual futures (default leverage 5x, symbols in `trading.symbols`).
 
-Scout (`kavzi_trader/spine/filters/scout.py`) returns INTERESTING or SKIP. Analyst (about 1.5 s) validates the setup. Trader (a few seconds) produces the signal. The Brain works at 0.5-5 s per decision. The Spine reacts in under 100 ms.
+Scout (`kavzi_trader/spine/filters/scout.py`) returns INTERESTING or SKIP. Analyst validates the setup and Trader produces the signal. Brain latency depends on the models and provider. The Spine reacts in under 100 ms.
 
 <p align="center"><img src="assets/gifs/scout-funnel.gif" alt="Candles fall onto the Scout funnel; nine of ten are skipped by rules and only one reaches the Analyst LLM" width="100%"></p>
 
-Model IDs are configurable. The current defaults in `config/config.yaml` are `anthropic/claude-haiku-4.5` for Analyst and `openai/gpt-5.4` for Trader.
+The defaults in [`config/config.yaml`](config/config.yaml) are `claude-sonnet-5-5` for Analyst and `claude-opus-5-5` for Trader.
 
 Every 5 minutes a cheap LLM synthesizer (`deepseek/deepseek-chat-v3-0324` via OpenRouter) condenses the external sources into a summary. It goes into the Analyst and Trader prompts. Scout doesn't use it.
 
@@ -54,9 +54,9 @@ Every 5 minutes a cheap LLM synthesizer (`deepseek/deepseek-chat-v3-0324` via Op
 flowchart LR
     C[Candle close] --> S{Scout<br/>rules, under 1ms}
     S -- SKIP --> X[Drop]
-    S -- INTERESTING --> A{Analyst<br/>Haiku 4.5 ~1.5s}
+    S -- INTERESTING --> A{Analyst<br/>Claude Sonnet 5.5}
     A -- invalid --> X
-    A -- valid setup --> T{Trader<br/>GPT-5.4 few s}
+    A -- valid setup --> T{Trader<br/>Claude Opus 5.5}
     T -- signal --> F[Pre-trade filters<br/>funding liquidity correlation<br/>volatility F&G spike cooldown]
     F --> R[Risk validation<br/>ATR sizing drawdown liquidation]
     R --> E[Execution engine]
@@ -150,8 +150,8 @@ Environment variables:
 
 - `KT_BINANCE_API_KEY`
 - `KT_BINANCE_API_SECRET`
-- `KT_OPENROUTER_API_KEY`
-- `KT_ANTHROPIC_API_KEY` (only when an agent sets `provider: anthropic` in `config.yaml`)
+- `KT_ANTHROPIC_API_KEY` for the default Anthropic agents
+- `KT_OPENROUTER_API_KEY` for OpenRouter agents and the configured sentiment synthesizer
 
 Paper validation (`config --validate --paper`) needs only the LLM keys for the providers in use.
 
