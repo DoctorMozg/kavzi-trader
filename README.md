@@ -26,6 +26,8 @@ KavziTrader uses a **Brain-Spine** split. The Brain is a tiered pipeline that de
 - **Order flow and external data**: funding rate and open interest per symbol, plus market-wide sentiment (DVOL, put/call ratio, Fear & Greed).
 - **Event sourcing**: decisions and orders go to Redis Streams as an audit trail.
 
+<p align="center"><img src="assets/gifs/brain-spine.gif" alt="A candle moves through the Brain (Scout, Analyst, Trader) and the Spine (filters, risk, execution) and ends in Binance and Redis Streams; two earlier signals are dropped at Scout and Analyst" width="100%"></p>
+
 ## Features
 
 - **Tiered pipeline**: Scout is a deterministic filter (no LLM, under 1 ms) that drops about 90% of candles before any token is spent.
@@ -41,6 +43,8 @@ KavziTrader uses a **Brain-Spine** split. The Brain is a tiered pipeline that de
 Trading runs on 15m candles of USDT-M perpetual futures (default leverage 5x, symbols in `trading.symbols`).
 
 Scout (`kavzi_trader/spine/filters/scout.py`) returns INTERESTING or SKIP. Analyst (about 1.5 s) validates the setup. Trader (a few seconds) produces the signal. The Brain works at 0.5-5 s per decision. The Spine reacts in under 100 ms.
+
+<p align="center"><img src="assets/gifs/scout-funnel.gif" alt="Candles fall onto the Scout funnel; nine of ten are skipped by rules and only one reaches the Analyst LLM" width="100%"></p>
 
 Model IDs are configurable. The current defaults in `config/config.yaml` are `anthropic/claude-haiku-4.5` for Analyst and `openai/gpt-5.4` for Trader.
 
@@ -63,6 +67,8 @@ flowchart LR
     EXT[External sources<br/>DVOL F&G] -.-> A
     EXT -.-> T
 ```
+
+<p align="center"><img src="assets/gifs/spine-guards.gif" alt="A LONG signal is blocked by the funding filter, a second one passes six pre-trade filters and the risk limits, then reaches execution" width="100%"></p>
 
 The orchestrator (`kavzi_trader/orchestrator/loops/`) runs concurrent async loops: ingest, order flow, reasoning, execution, position management and a UI snapshot loop.
 
@@ -175,6 +181,8 @@ uv run kavzitrader model status
 
 `trade start --dry-run` only prints a message and exits without starting the orchestrator.
 
+<p align="center"><img src="assets/gifs/paper-quickstart.gif" alt="Terminal typing the config validate, paper trading and dashboard commands, with a research-project note" width="100%"></p>
+
 ### Headlines
 
 ```bash
@@ -201,6 +209,8 @@ uv run kavzitrader ui serve
 # Or try it with synthetic events, no trading needed
 uv run kavzitrader ui demo
 ```
+
+<p align="center"><img src="assets/gifs/event-stream.gif" alt="Events from the orchestrator land in five Redis streams and are pushed to the dashboard over WebSocket" width="100%"></p>
 
 `ui export-schema` regenerates the JSON Schema that the frontend builds its TypeScript types from.
 
