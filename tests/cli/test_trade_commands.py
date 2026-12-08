@@ -165,6 +165,26 @@ async def test_start_orchestrator_uses_configured_runtime_values(
     )
     mock_exchange = AsyncMock()
     monkeypatch.setattr(composition, "build_exchange", lambda _: mock_exchange)
+    public_client = AsyncMock()
+    public_client.futures_get_exchange_info.return_value = {
+        "symbols": [
+            {
+                "symbol": symbol,
+                "filters": [
+                    {
+                        "filterType": "LOT_SIZE",
+                        "stepSize": "0.001",
+                        "minQty": "0.001",
+                        "maxQty": "1000",
+                    },
+                    {"filterType": "PRICE_FILTER", "tickSize": "0.01"},
+                    {"filterType": "MIN_NOTIONAL", "notional": "5"},
+                ],
+            }
+            for symbol in app_config.trading.symbols
+        ],
+    }
+    monkeypatch.setattr(composition, "BinanceClient", lambda: public_client)
     monkeypatch.setattr(composition, "RedisStateClient", lambda *_: redis_client)
     monkeypatch.setattr(composition, "RedisEventStore", lambda *_: object())
     monkeypatch.setattr(
@@ -271,6 +291,8 @@ async def test_start_orchestrator_uses_configured_runtime_values(
     assert captured["order_flow_interval_s"] == 22
     assert captured["reasoning_interval_s"] == 33
     assert captured["position_interval_s"] == 44
+    public_client.futures_get_exchange_info.assert_awaited_once_with()
+    public_client.close.assert_awaited_once_with()
     ws_client.set_on_error.assert_called_once_with(stream_manager.handle_ws_error)
     # Close order: feed first, then the exchange session, then Redis.
     assert list(captured["shutdown_hooks"]) == ["websocket", "exchange", "redis"]
