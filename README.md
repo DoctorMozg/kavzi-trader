@@ -2,6 +2,15 @@
 
 # KavziTrader
 
+<p align="center">
+  <a href="https://github.com/DoctorMozg/kavzi-trader/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/DoctorMozg/kavzi-trader/ci.yml?branch=master&amp;label=CI&amp;logo=github&amp;style=flat" alt="CI" /></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.14%2B-1D5EAA?style=flat&amp;logo=python" alt="Python: 3.14+" /></a>
+  <a href="#overview"><img src="https://img.shields.io/badge/Binance%20Futures-A44716?style=flat&amp;logo=binance" alt="Binance Futures" /></a>
+  <a href="#usage"><img src="https://img.shields.io/badge/Paper%20trading-126B67?style=flat" alt="mode: paper trading" /></a>
+  <a href="#overview"><img src="https://img.shields.io/badge/Redis%20Streams-6445A3?style=flat&amp;logo=redis" alt="events: Redis Streams" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-1D5EAA?style=flat" alt="License: GPL-3.0-only" /></a>
+</p>
+
 LLM-based trading platform for Binance USDT-M perpetual futures.
 
 ## About
