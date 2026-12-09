@@ -13,13 +13,12 @@ import {
 import { useEffect, useMemo, useRef } from "react";
 import { Hint } from "@/components/ui/hint";
 import { EmptyState } from "@/components/ui/panel";
-import { CHART_COLORS, chartOptions, toChartTime } from "@/lib/chartTheme";
+import { chartOptions, readChartPalette, toChartTime, useChartPalette, type ChartPalette } from "@/lib/chartTheme";
 import { fmtPrice } from "@/lib/format";
 import type { OpenPosition, TrendSymbol } from "@/lib/protocol";
 import { checkedClose, DAY_MS, stopSegment, tradeMarks } from "@/lib/trend";
 import { useStore } from "@/state/store";
 
-const FLAT_COLOR = CHART_COLORS.text;
 
 interface DailySeries {
   close: LineData<Time>[];
@@ -32,14 +31,19 @@ interface DailySeries {
 
 // Closed days, plus today's forming point at the levels the next close must break.
 // The channel low is drawn only when the exit sits elsewhere (the midpoint).
-function dailySeries(symbol: TrendSymbol, midExit: boolean, position: OpenPosition | null): DailySeries {
+function dailySeries(
+  symbol: TrendSymbol,
+  midExit: boolean,
+  position: OpenPosition | null,
+  palette: ChartPalette,
+): DailySeries {
   const close: LineData<Time>[] = [];
   const upper: LineData<Time>[] = [];
   const exit: LineData<Time>[] = [];
   const lower: LineData<Time>[] = [];
   for (const day of symbol.days) {
     const time = toChartTime(day.day_ms);
-    close.push({ time, value: day.close, color: day.signal > 0 ? CHART_COLORS.up : FLAT_COLOR });
+    close.push({ time, value: day.close, color: day.signal > 0 ? palette.up : palette.text });
     if (day.upper !== null) upper.push({ time, value: day.upper });
     if (day.exit !== null) exit.push({ time, value: day.exit });
     if (midExit && day.lower !== null) lower.push({ time, value: day.lower });
@@ -56,12 +60,10 @@ function dailySeries(symbol: TrendSymbol, midExit: boolean, position: OpenPositi
 
 function channelLine(
   chart: IChartApi,
-  color: string,
   title: string,
   lineStyle: LineStyle = LineStyle.Dashed,
 ): ISeriesApi<"Line"> {
   return chart.addSeries(LineSeries, {
-    color,
     lineWidth: 1,
     lineStyle,
     title,
@@ -81,9 +83,10 @@ export function DailyChart({ symbol }: { symbol: string }) {
   const stopPct = useStore((s) => s.data.trend?.disaster_stop_pct);
   const trades = useStore((s) => s.data.trades);
   const closed = useStore((s) => s.data.closed);
+  const palette = useChartPalette();
   const series = useMemo(
-    () => (trendSymbol ? dailySeries(trendSymbol, midExit, position) : null),
-    [trendSymbol, midExit, position],
+    () => (trendSymbol ? dailySeries(trendSymbol, midExit, position, palette) : null),
+    [trendSymbol, midExit, position, palette],
   );
   const marks = useMemo(() => tradeMarks(symbol, trades, closed), [symbol, trades, closed]);
 
@@ -98,16 +101,13 @@ export function DailyChart({ symbol }: { symbol: string }) {
   const fittedRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const chart = createChart(containerRef.current!, {
-      ...chartOptions,
-      timeScale: { ...chartOptions.timeScale, timeVisible: false },
-    });
+    const chart = createChart(containerRef.current!, chartOptions(readChartPalette()));
     chartRef.current = chart;
     closeRef.current = chart.addSeries(LineSeries, { lineWidth: 2, priceLineVisible: false });
-    upperRef.current = channelLine(chart, CHART_COLORS.up, "entry");
-    exitRef.current = channelLine(chart, CHART_COLORS.down, "exit");
-    lowerRef.current = channelLine(chart, CHART_COLORS.text, "low", LineStyle.Dotted);
-    stopRef.current = channelLine(chart, CHART_COLORS.warn, "stop", LineStyle.SparseDotted);
+    upperRef.current = channelLine(chart, "entry");
+    exitRef.current = channelLine(chart, "exit");
+    lowerRef.current = channelLine(chart, "low", LineStyle.Dotted);
+    stopRef.current = channelLine(chart, "stop", LineStyle.SparseDotted);
     markersRef.current = createSeriesMarkers(closeRef.current, []);
     return () => {
       chart.remove();
@@ -121,6 +121,15 @@ export function DailyChart({ symbol }: { symbol: string }) {
       fittedRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    const options = chartOptions(palette);
+    chartRef.current?.applyOptions({ ...options, timeScale: { ...options.timeScale, timeVisible: false } });
+    upperRef.current?.applyOptions({ color: palette.up });
+    exitRef.current?.applyOptions({ color: palette.down });
+    lowerRef.current?.applyOptions({ color: palette.text });
+    stopRef.current?.applyOptions({ color: palette.warn });
+  }, [palette]);
 
   useEffect(() => {
     if (!series) return;
@@ -138,17 +147,17 @@ export function DailyChart({ symbol }: { symbol: string }) {
   useEffect(() => {
     const price = Number(priceText);
     if (!series || !priceText || !Number.isFinite(price)) return;
-    closeRef.current?.update({ time: toChartTime(series.todayMs), value: price, color: CHART_COLORS.accent });
-  }, [series, priceText]);
+    closeRef.current?.update({ time: toChartTime(series.todayMs), value: price, color: palette.ink });
+  }, [series, priceText, palette]);
 
   useEffect(() => {
     const markers: SeriesMarker<Time>[] = marks.map((m) =>
       m.kind === "entry"
-        ? { time: toChartTime(m.dayMs), position: "belowBar", shape: "arrowUp", color: CHART_COLORS.up, text: m.text }
-        : { time: toChartTime(m.dayMs), position: "aboveBar", shape: "arrowDown", color: CHART_COLORS.down, text: m.text },
+        ? { time: toChartTime(m.dayMs), position: "belowBar", shape: "arrowUp", color: palette.up, text: m.text }
+        : { time: toChartTime(m.dayMs), position: "aboveBar", shape: "arrowDown", color: palette.down, text: m.text },
     );
     markersRef.current?.setMarkers(markers);
-  }, [marks, series]);
+  }, [marks, series, palette]);
 
   return (
     <div className="relative h-full min-h-0">

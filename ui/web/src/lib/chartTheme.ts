@@ -4,31 +4,64 @@ import {
   type DeepPartial,
   type UTCTimestamp,
 } from "lightweight-charts";
+import { useEffect, useState } from "react";
 
-export const CHART_COLORS = {
-  up: "#3fcf8e",
-  down: "#f0616d",
-  text: "#9aa0ad",
-  grid: "#1f2330",
-  accent: "#5b8def",
-  warn: "#e6b450",
-} as const;
+export interface ChartPalette {
+  up: string;
+  down: string;
+  ink: string;
+  text: string;
+  grid: string;
+  read: string;
+  warn: string;
+}
 
-export const chartOptions: DeepPartial<ChartOptions> = {
-  autoSize: true,
-  layout: {
-    background: { type: ColorType.Solid, color: "transparent" },
-    textColor: CHART_COLORS.text,
-    fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
-    attributionLogo: true,
-  },
-  grid: {
-    vertLines: { color: CHART_COLORS.grid },
-    horzLines: { color: CHART_COLORS.grid },
-  },
-  rightPriceScale: { borderColor: CHART_COLORS.grid },
-  timeScale: { borderColor: CHART_COLORS.grid, timeVisible: true, secondsVisible: false },
-};
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+// Canvas charts cannot use CSS variables, so they read the SGON roles from the live tokens.
+export function readChartPalette(): ChartPalette {
+  const style = getComputedStyle(document.documentElement);
+  const role = (name: string): string => style.getPropertyValue(name).trim();
+  return {
+    up: role("--ok"),
+    down: role("--danger"),
+    ink: role("--ink"),
+    text: role("--ink-dim"),
+    grid: role("--rule"),
+    read: role("--read"),
+    warn: role("--warn"),
+  };
+}
+
+// The page uses data-theme="auto", so the palette changes when the OS switches light/dark.
+export function useChartPalette(): ChartPalette {
+  const [palette, setPalette] = useState<ChartPalette>(readChartPalette);
+  useEffect(() => {
+    const query = window.matchMedia(DARK_QUERY);
+    const onChange = (): void => setPalette(readChartPalette());
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+  return palette;
+}
+
+export function chartOptions(palette: ChartPalette): DeepPartial<ChartOptions> {
+  return {
+    autoSize: true,
+    layout: {
+      background: { type: ColorType.Solid, color: "transparent" },
+      textColor: palette.text,
+      fontFamily: "Archivo, 'Readex Pro', system-ui, sans-serif",
+      attributionLogo: true,
+    },
+    grid: {
+      vertLines: { color: palette.grid },
+      horzLines: { color: palette.grid },
+    },
+    rightPriceScale: { borderColor: palette.grid },
+    timeScale: { borderColor: palette.grid, timeVisible: true, secondsVisible: false },
+  };
+}
 
 // lightweight-charts renders axis labels in UTC; shifting by the local offset makes
 // them match the local times shown in the tables.

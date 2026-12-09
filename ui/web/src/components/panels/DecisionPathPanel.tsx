@@ -22,7 +22,7 @@ function Step({ step, index }: { step: PathStep; index: number }) {
         </div>
       )}
       <div className="grid grid-cols-[1.25rem_6.5rem_1fr] items-baseline gap-x-2">
-        <span className="flex size-5 items-center justify-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">
+        <span className="label flex size-5 items-center justify-center rounded-sm border border-rule-strong text-muted-foreground">
           {index + 1}
         </span>
         <span className="text-xs font-medium">{step.label}</span>
@@ -74,8 +74,8 @@ export function DecisionPathPanel() {
                   <Step key={step.key} step={step} index={i} />
                 ))}
               </ol>
-              <div className="rounded-md border border-sky-400/30 bg-sky-400/5 p-2 text-xs leading-snug">
-                <Badge tone="blue" className="mr-1.5">
+              <div className="rounded-sm border bg-muted p-2 text-xs leading-snug">
+                <Badge tone="read" className="mr-1.5">
                   next change
                 </Badge>
                 {path.next}

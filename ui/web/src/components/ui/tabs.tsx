@@ -15,7 +15,7 @@ export function TabsTrigger({
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "rounded px-2.5 py-1 text-xs font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-1 focus-visible:ring-sky-400 data-[state=active]:bg-accent data-[state=active]:text-foreground",
+        "label border-b-2 border-transparent px-2.5 py-1 text-muted-foreground outline-none transition-colors duration-(--dur-dash) hover:text-foreground focus-visible:ring-1 focus-visible:ring-focus data-[state=active]:border-foreground data-[state=active]:text-foreground",
         className,
       )}
       {...props}

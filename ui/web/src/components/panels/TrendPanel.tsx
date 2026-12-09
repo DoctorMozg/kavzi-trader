@@ -25,9 +25,12 @@ import { useStore } from "@/state/store";
 
 function ChannelBar({ low, high, price }: { low: number; high: number; price: number }) {
   return (
-    <div className="relative h-1.5 w-28 rounded-full bg-gradient-to-r from-loss/50 via-muted to-profit/50">
+    <div className="relative flex h-1.5 w-28">
+      <span className="flex-1 bg-loss/40" />
+      <span className="flex-1 bg-muted" />
+      <span className="flex-1 bg-profit/40" />
       <span
-        className="absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded bg-foreground"
+        className="absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-foreground"
         style={{ left: `${channelPosition(price, low, high) * 100}%` }}
       />
     </div>
@@ -63,7 +66,7 @@ function SpikeCell({ state, symbol }: { state: TrendState; symbol: TrendSymbol }
       <Hint
         content={`The ${fmtUtcHour(halving.hour_ms)} hour's 1-minute variance was ${(halving.rv / halving.threshold).toFixed(1)}× the ${p} of the previous ${days} days, so the position was cut to ${fmtPlainPct(rule.scale * 100)} until the first check of the next UTC day restores it.`}
       >
-        <Badge tone="amber">halved {fmtUtcHour(halving.hour_ms).slice(0, 5)}</Badge>
+        <Badge tone="warn">halved {fmtUtcHour(halving.hour_ms).slice(0, 5)}</Badge>
       </Hint>
     );
   }
@@ -109,8 +112,8 @@ function TrendRow({ state, symbol, price, selected, onSelect }: TrendRowProps) {
   const n = state.lookback;
   const pct = (w: number) => fmtPlainPct(w * 100);
   return (
-    <tr onClick={onSelect} className={cn("cursor-pointer hover:bg-muted/40", selected && "bg-sky-400/10")}>
-      <Td className={cn("border-l-2 font-medium", selected ? "border-l-sky-400" : "border-l-transparent")}>
+    <tr onClick={onSelect} className={cn("cursor-pointer hover:bg-muted/60", selected && "bg-muted")}>
+      <Td className={cn("border-l-3 font-medium", selected ? "border-l-foreground" : "border-l-transparent")}>
         {symbol.symbol}
       </Td>
       <Td>
@@ -119,10 +122,10 @@ function TrendRow({ state, symbol, price, selected, onSelect }: TrendRowProps) {
           wide
           content={<PathHint input={{ state, symbol, price, position, decisions, trades, nowMs }} />}
         >
-          <Badge tone={isLong ? "green" : "neutral"}>{isLong ? "LONG" : "FLAT"}</Badge>
+          <Badge tone={isLong ? "ok" : "neutral"}>{isLong ? "LONG" : "FLAT"}</Badge>
         </Hint>
         {symbol.halving && (
-          <Badge tone="amber" className="ml-1">
+          <Badge tone="warn" className="ml-1">
             ½
           </Badge>
         )}
