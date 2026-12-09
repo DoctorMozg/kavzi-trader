@@ -22,7 +22,7 @@ export function Th({
   return (
     <th
       className={cn(
-        "sticky top-0 whitespace-nowrap bg-card px-3 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground",
+        "label sticky top-0 whitespace-nowrap border-b border-rule-strong bg-card px-2.5 py-1.5 text-muted-foreground",
         right ? "text-right" : "text-left",
         className,
       )}
@@ -36,7 +36,7 @@ export function Th({
 export function Td({ right, className, ...props }: CellProps) {
   return (
     <td
-      className={cn("whitespace-nowrap border-t px-3 py-1.5", right && "text-right", className)}
+      className={cn("whitespace-nowrap border-t px-2.5 py-1.5", right && "text-right", className)}
       {...props}
     />
   );

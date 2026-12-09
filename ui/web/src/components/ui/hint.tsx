@@ -30,7 +30,7 @@ export function Hint({
         <span
           tabIndex={0}
           className={cn(
-            "cursor-help outline-none focus-visible:ring-1 focus-visible:ring-sky-400",
+            "cursor-help outline-none focus-visible:ring-1 focus-visible:ring-focus",
             !plain && "underline decoration-muted-foreground/40 decoration-dotted underline-offset-2",
             className,
           )}
@@ -44,12 +44,12 @@ export function Hint({
           sideOffset={6}
           collisionPadding={8}
           className={cn(
-            "animate-in fade-in z-50 rounded-md border bg-card px-3 py-2 text-xs normal-case leading-relaxed tracking-normal text-foreground shadow-xl",
+            "animate-in fade-in z-50 rounded border border-rule-strong bg-card px-3 py-2 font-sans text-xs normal-case leading-relaxed tracking-normal text-foreground [font-variation-settings:normal]",
             wide ? "max-w-xl" : "max-w-sm",
           )}
         >
           {content}
-          <Tooltip.Arrow className="fill-border" />
+          <Tooltip.Arrow className="fill-rule-strong" />
         </Tooltip.Content>
       </Tooltip.Portal>
     </Tooltip.Root>

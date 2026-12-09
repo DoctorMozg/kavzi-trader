@@ -15,7 +15,7 @@ function ViewToggle({ value, onChange }: { value: ChartView; onChange: (view: Ch
     ["intraday", interval],
   ];
   return (
-    <div className="flex rounded border text-xs">
+    <div className="label flex rounded-sm border">
       {views.map(([view, label]) => (
         <button
           key={view}
@@ -23,7 +23,7 @@ function ViewToggle({ value, onChange }: { value: ChartView; onChange: (view: Ch
           onClick={() => onChange(view)}
           className={
             view === value
-              ? "bg-muted px-2 py-0.5 text-foreground"
+              ? "bg-foreground px-2 py-0.5 text-background"
               : "px-2 py-0.5 text-muted-foreground hover:text-foreground"
           }
         >

@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 export function Panel({ className, ...props }: ComponentProps<"section">) {
   return (
     <section
-      className={cn("flex min-w-0 flex-col rounded-lg border bg-card", className)}
+      className={cn("flex min-w-0 flex-col rounded border bg-card", className)}
       {...props}
     />
   );
@@ -12,8 +12,8 @@ export function Panel({ className, ...props }: ComponentProps<"section">) {
 
 export function PanelHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <header className="flex min-h-9 flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5">
-      <h2 className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
+    <header className="flex min-h-10 flex-wrap items-center justify-between gap-2 border-b-2 border-foreground px-3 py-2">
+      <h2 className="label text-foreground">
         {title}
       </h2>
       {children}
