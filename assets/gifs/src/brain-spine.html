@@ -1,0 +1,84 @@
+<!doctype html>
+<!--
+  Brain decides, Spine executes. Two candles stop in the Brain (Scout skips one, the Analyst finds no
+  setup in the other); the third becomes the gold signal that runs Trader -> Filters -> Risk -> Execution
+  and ends in Binance and Redis Streams. Duration 12.6 s.
+-->
+<html lang="en"><head><meta charset="utf-8"><title>Brain and Spine</title>
+<link rel="stylesheet" href="kit/fonts.css"><link rel="stylesheet" href="kit/tokens.css"><link rel="stylesheet" href="gifs.css">
+</head><body>
+<div class="stage">
+  <h1 class="title" id="title">Brain decides. Spine executes.</h1>
+  <svg viewBox="0 0 800 450">
+    <rect class="region" id="brain" x="150" y="88" width="550" height="96"/>
+    <rect class="region" id="spine" x="24" y="244" width="752" height="160"/>
+    <path class="wire" id="w-brain" d="M128 128 H540"/>
+    <path class="wire" id="w-down" d="M640 148 V212 H120 V290"/>
+    <path class="wire" id="w-spine" d="M180 310 H230 M350 310 H400 M520 310 H560 V280 H600 M560 310 V340 H600"/>
+    <path class="trace" id="sig" d="M128 128 H640 V212 H120 V310 H560 V280 H600"/>
+    <path class="trace" id="sig-b" d="M560 310 V340 H600"/>
+    <circle id="c1" r="6" fill="var(--idle)"/>
+    <circle id="c2" r="6" fill="var(--idle)"/>
+    <circle id="bead" r="7" fill="var(--signal)" stroke="var(--bg)" stroke-width="3"/>
+  </svg>
+  <span class="pin" id="pin-brain" style="left:158px;top:80px">Brain</span>
+  <span class="pin" id="pin-spine" style="left:32px;top:236px">Spine</span>
+  <div class="box ink" id="candle" style="left:24px;top:108px;width:104px;height:40px">Candle close</div>
+  <div class="box" id="scout" style="left:180px;top:108px;width:120px;height:40px">Scout</div>
+  <div class="box" id="analyst" style="left:360px;top:108px;width:120px;height:40px">Analyst</div>
+  <div class="box" id="trader" style="left:540px;top:108px;width:120px;height:40px">Trader</div>
+  <span class="note" id="n-scout" style="left:180px;top:154px">rules, under 1 ms</span>
+  <span class="note" id="n-analyst" style="left:360px;top:154px">LLM, about 1.5 s</span>
+  <span class="note" id="n-trader" style="left:540px;top:154px">LLM, a few s</span>
+  <div class="box" id="filters" style="left:60px;top:290px;width:120px;height:40px">Filters</div>
+  <div class="box" id="risk" style="left:230px;top:290px;width:120px;height:40px">Risk</div>
+  <div class="box" id="exec" style="left:400px;top:290px;width:120px;height:40px">Execution</div>
+  <div class="box" id="binance" style="left:600px;top:262px;width:150px;height:36px">Binance API</div>
+  <div class="box" id="redis" style="left:600px;top:322px;width:150px;height:36px">Redis Streams</div>
+  <span class="note" id="n-spine" style="left:60px;top:370px">deterministic, reacts in under 100 ms</span>
+  <span class="pin idle" id="p-skip" style="left:228px;top:84px">Skip</span>
+  <span class="pin idle" id="p-nosetup" style="left:374px;top:84px">No setup</span>
+  <span class="pin signal" id="p-signal" style="left:574px;top:84px">Signal</span>
+</div>
+<script src="/__ffkit/ffkit-page.js"></script>
+<script src="stage.js"></script>
+<script src="scene.js"></script>
+<script>
+const STOPS = ["trader", "filters", "risk", "exec", "binance"];
+const STRUCT = ["title", "brain", "spine", "w-brain", "w-down", "w-spine", "pin-brain", "pin-spine", "candle", "scout",
+  "analyst", "trader", "n-scout", "n-analyst", "n-trader", "filters", "risk", "exec", "binance", "redis", "n-spine"];
+Stage.start({
+  defaults: { duration: 12.6 },
+  setup() {
+    Scene.fit();
+    return { hit: Scene.arrivals(Scene.$("sig"), STOPS) };
+  },
+  render(t, p, f, s) {
+    const { seg, EASE } = Stage;
+    const { $, draw, along, place, show } = Scene;
+    STRUCT.forEach((id) => show($(id), seg(t, 0, 0.42)));
+    // Two candles stop in the Brain: Scout skips one, the Analyst finds no setup in the other.
+    const runs = [["c1", 0.8, 240, "p-skip", "scout"], ["c2", 3.2, 420, "p-nosetup", "analyst"]];
+    runs.forEach(([id, start, stopX, pin, box]) => {
+      const k = seg(t, start, 1.0, EASE.track);
+      place($(id), 128 + (stopX - 128) * k, 128);
+      show($(id), k > 0 ? 1 - seg(t, start + 1.6, 0.42) : 0);
+      const at = seg(t, start + 1.0, 0.24) - seg(t, start + 2.2, 0.42);
+      show($(pin), at);
+      $(box).classList.toggle("on", at > 0.5);
+    });
+    // The third candle becomes the one gold signal and runs the whole path.
+    const t0 = 6.0, dur = 4.6;
+    const k = seg(t, t0, dur, EASE.track);
+    draw($("sig"), k);
+    draw($("sig-b"), seg(t, t0 + dur * s.hit.binance - 0.1, 0.42));
+    const pt = along($("sig"), k);
+    place($("bead"), pt.x, pt.y);
+    show($("bead"), t >= t0 ? 1 : 0);
+    STOPS.forEach((id) => $(id).classList.toggle("on", t >= t0 && k >= s.hit[id]));
+    $("redis").classList.toggle("on", seg(t, t0 + dur * s.hit.binance - 0.1, 0.42) >= 1);
+    show($("p-signal"), t >= t0 && k >= s.hit.trader ? 1 : 0);
+  },
+});
+</script>
+</body></html>
