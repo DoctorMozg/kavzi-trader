@@ -12,11 +12,25 @@ export interface ChartPalette {
   ink: string;
   text: string;
   grid: string;
+  gridStrong: string;
   read: string;
   warn: string;
+  signal: string;
+  alt: string;
 }
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+// Converts a #rrggbb token into an rgba string for translucent fills/histograms on canvas.
+export function withAlpha(hex: string, alpha: number): string {
+  const clean = hex.trim().replace(/^#/, "");
+  if (clean.length !== 6) return hex;
+  const r = Number.parseInt(clean.slice(0, 2), 16);
+  const g = Number.parseInt(clean.slice(2, 4), 16);
+  const b = Number.parseInt(clean.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return hex;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 // Canvas charts cannot use CSS variables, so they read the SGON roles from the live tokens.
 export function readChartPalette(): ChartPalette {
@@ -28,8 +42,11 @@ export function readChartPalette(): ChartPalette {
     ink: role("--ink"),
     text: role("--ink-dim"),
     grid: role("--rule"),
+    gridStrong: role("--rule-strong"),
     read: role("--read"),
     warn: role("--warn"),
+    signal: role("--signal"),
+    alt: role("--accent-4"),
   };
 }
 
@@ -53,6 +70,11 @@ export function chartOptions(palette: ChartPalette): DeepPartial<ChartOptions> {
       textColor: palette.text,
       fontFamily: "Archivo, 'Readex Pro', system-ui, sans-serif",
       attributionLogo: true,
+      panes: {
+        enableResize: true,
+        separatorColor: palette.gridStrong,
+        separatorHoverColor: withAlpha(palette.signal, 0.5),
+      },
     },
     grid: {
       vertLines: { color: palette.grid },

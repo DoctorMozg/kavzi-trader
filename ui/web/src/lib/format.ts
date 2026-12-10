@@ -42,6 +42,22 @@ export function fmtQty(n: number): string {
   return new Intl.NumberFormat("en-US", { maximumSignificantDigits: 6 }).format(n);
 }
 
+const compact = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 2,
+});
+
+export const fmtCompact = (n: number): string => compact.format(n);
+
+// Formats signed small/large indicator values (MACD, ATR) with adaptive precision.
+export function fmtMetric(n: number, signed = false): string {
+  const abs = Math.abs(n);
+  const digits = abs >= 100 ? 1 : abs >= 1 ? 2 : abs >= 0.01 ? 4 : 6;
+  const formatted = abs.toFixed(digits);
+  if (signed && n > 0) return `+${formatted}`;
+  return n < 0 ? `-${formatted}` : formatted;
+}
+
 export function fmtDuration(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const d = Math.floor(total / 86400);
