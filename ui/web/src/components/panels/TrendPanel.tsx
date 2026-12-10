@@ -4,9 +4,10 @@ import { EmptyState, Panel, PanelHeader } from "@/components/ui/panel";
 import { Table, Td, Th } from "@/components/ui/table";
 import { fmtDuration, fmtPct, fmtPlainPct, fmtPrice } from "@/lib/format";
 import { useSelectedSymbol } from "@/components/panels/SymbolTabs";
+import { brainFlip, brainVote, buildBrainTrendPath } from "@/lib/brainTrend";
 import { buildDecisionPath, type PathInput } from "@/lib/decisionPath";
 import { bufferVerdict, sizeIfLong } from "@/lib/explain";
-import type { TrendState, TrendSymbol } from "@/lib/protocol";
+import type { BrainTrend, TrendState, TrendSymbol } from "@/lib/protocol";
 import { cn } from "@/lib/utils";
 import {
   channelPosition,
@@ -193,6 +194,181 @@ function TrendRow({ state, symbol, price, selected, onSelect }: TrendRowProps) {
 }
 
 export function TrendPanel() {
+  const hasBrainTrend = useStore((s) => Object.keys(s.data.brainTrends).length > 0);
+  // The LLM pipeline reports its own two-sided trend; the long/flat rule's last report is stale then.
+  return hasBrainTrend ? <BrainTrendPanel /> : <RuleTrendPanel />;
+}
+
+const STATE_TONE = { LONG: "ok", FLAT: "neutral", SHORT: "danger" } as const;
+
+function BrainChannelBar({ trend, price }: { trend: BrainTrend; price: number }) {
+  return (
+    <div className="relative flex h-1.5 w-28">
+      <span className="flex-1 bg-loss/40" />
+      <span className="flex-1 bg-profit/40" />
+      <span className="absolute inset-y-0 left-1/2 w-px bg-rule-strong" />
+      <span
+        className="absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 bg-foreground"
+        style={{ left: `${channelPosition(price, trend.lower, trend.upper) * 100}%` }}
+      />
+    </div>
+  );
+}
+
+function BrainPathHint({ trend, price }: { trend: BrainTrend; price: number }) {
+  const path = buildBrainTrendPath(trend, price);
+  return (
+    <div className="space-y-1.5">
+      <dl className="grid grid-cols-[auto_auto_1fr] gap-x-2 gap-y-1">
+        {path.steps.map((step) => (
+          <div key={step.key} className="contents">
+            <dt className="font-semibold text-muted-foreground">{step.label}</dt>
+            <dd className="font-semibold tabular-nums">{step.value}</dd>
+            <dd>{step.text}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="font-medium">{path.next}</p>
+    </div>
+  );
+}
+
+interface BrainTrendRowProps {
+  trend: BrainTrend;
+  price: number;
+  nowMs: number;
+  selected: boolean;
+  onSelect: () => void;
+}
+
+function BrainTrendRow({ trend, price, nowMs, selected, onSelect }: BrainTrendRowProps) {
+  const flip = brainFlip(trend, price);
+  const close = trend.check_hours === 24 ? "daily close" : `${trend.check_hours}h close`;
+  const n = trend.lookback;
+  return (
+    <tr onClick={onSelect} className={cn("cursor-pointer hover:bg-muted/60", selected && "bg-muted")}>
+      <Td className={cn("border-l-3 font-medium", selected ? "border-l-foreground" : "border-l-transparent")}>
+        {trend.symbol}
+      </Td>
+      <Td>
+        <Hint plain wide content={<BrainPathHint trend={trend} price={price} />}>
+          <Badge tone={STATE_TONE[trend.state]}>{trend.state}</Badge>
+        </Hint>
+      </Td>
+      <Td right>
+        <Hint content={`Live price. The ${n}-day midpoint is ${fmtPrice(trend.mid)}.`}>{fmtPrice(price)}</Hint>
+      </Td>
+      <Td>
+        <div className="flex items-center gap-2 text-xs">
+          <Hint className="text-loss" content={`Lowest of the last ${n} daily closes. A ${close} below it turns the coin SHORT.`}>
+            {fmtPrice(trend.lower)}
+          </Hint>
+          <Hint
+            plain
+            content={`Where the live price sits in the ${n}-day channel: left edge is the low, the tick is the midpoint (${fmtPrice(trend.mid)}), right edge is the high. A ${close} across the midpoint ends LONG or SHORT.`}
+          >
+            <BrainChannelBar trend={trend} price={price} />
+          </Hint>
+          <Hint className="text-profit" content={`Highest of the last ${n} daily closes. A ${close} above it turns the coin LONG.`}>
+            {fmtPrice(trend.upper)}
+          </Hint>
+        </div>
+      </Td>
+      <Td right className={flip.to === "LONG" ? "text-profit" : flip.to === "SHORT" ? "text-loss" : "text-soft"}>
+        <Hint
+          content={`A ${close} ${flip.pct >= 0 ? "above" : "below"} the ${flip.name} (${fmtPrice(flip.level)}) turns ${trend.symbol} ${flip.to}. That is ${fmtPct(flip.pct)} from the live price.`}
+        >
+          {fmtPct(flip.pct)} <span className="text-xs text-muted-foreground">to {flip.to}</span>
+        </Hint>
+      </Td>
+      <Td right>
+        <Hint
+          content={
+            trend.state === "FLAT"
+              ? "No TREND point for either side; a setup needs the other signals."
+              : `One of the 9 algorithm points for ${trend.state} setups, none for the other side.`
+          }
+        >
+          <span className={cn("tabular-nums", trend.state === "FLAT" && "text-muted-foreground")}>{brainVote(trend)}</span>
+        </Hint>
+      </Td>
+      <Td right>
+        <Hint content={`Next ${close} check at ${fmtUtcHour(trend.next_check_ms)}.`}>
+          <span className="tabular-nums">{fmtDuration(trend.next_check_ms - nowMs)}</span>
+        </Hint>
+      </Td>
+    </tr>
+  );
+}
+
+function BrainTrendPanel() {
+  const brainTrends = useStore((s) => s.data.brainTrends);
+  const selected = useSelectedSymbol();
+  const selectSymbol = useStore((s) => s.selectSymbol);
+  const prices = useStore((s) => s.data.account?.prices);
+  const now = useNow();
+  const trends = Object.values(brainTrends).sort((a, b) => a.symbol.localeCompare(b.symbol));
+  const first = trends[0];
+  const nextMs = Math.min(...trends.map((t) => t.next_check_ms));
+  const close = first && first.check_hours !== 24 ? `${first.check_hours}h` : "daily";
+  return (
+    <Panel>
+      <PanelHeader title="Trend model">
+        {first && (
+          <span className="text-xs text-muted-foreground">
+            <Hint
+              content={`LONG after a ${close} close above the previous ${first.lookback}-day high, SHORT after one below the ${first.lookback}-day low, FLAT once a close crosses back over the midpoint. The LLM pipeline doesn't trade it on its own: it is the 9th confluence signal and goes into the Analyst and Trader prompts. Click a row for the full path.`}
+            >
+              {first.lookback}d Donchian, long/flat/short, mid exit
+            </Hint>
+            {" · "}LLM signal · {close} checks · next check in{" "}
+            <span className="tabular-nums text-foreground">{fmtDuration(nextMs - now)}</span>
+          </span>
+        )}
+      </PanelHeader>
+      <Table>
+        <thead>
+          <tr>
+            <Th>Symbol</Th>
+            <Th hint="LONG or SHORT after a close outside the channel; FLAT after a close back across the midpoint. Hover a badge for why.">
+              State
+            </Th>
+            <Th right hint="Latest price from the exchange">
+              Live
+            </Th>
+            <Th hint="Channel low, live price against the midpoint, channel high">Channel</Th>
+            <Th right hint="Move from the live price to the nearest level whose close changes the state">
+              Flip
+            </Th>
+            <Th right hint="What the TREND signal adds to the 0-12 confluence score">
+              Vote
+            </Th>
+            <Th right hint="Time until this coin's next trend check">
+              Next
+            </Th>
+          </tr>
+        </thead>
+        <tbody>
+          {trends.map((t) => {
+            const live = Number(prices?.[t.symbol]);
+            return (
+              <BrainTrendRow
+                key={t.symbol}
+                trend={t}
+                price={Number.isFinite(live) && live > 0 ? live : t.mid}
+                nowMs={now}
+                selected={t.symbol === selected}
+                onSelect={() => selectSymbol(t.symbol)}
+              />
+            );
+          })}
+        </tbody>
+      </Table>
+    </Panel>
+  );
+}
+
+function RuleTrendPanel() {
   const trend = useStore((s) => s.data.trend);
   const selected = useSelectedSymbol();
   const selectSymbol = useStore((s) => s.selectSymbol);

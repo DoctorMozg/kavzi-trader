@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildBrainTrendPath } from "@/lib/brainTrend";
+import { brainFlip, buildBrainTrendPath } from "@/lib/brainTrend";
 import type { BrainTrend } from "@/lib/protocol";
 
 const trend = (over: Partial<BrainTrend> = {}): BrainTrend => ({
@@ -14,6 +14,27 @@ const trend = (over: Partial<BrainTrend> = {}): BrainTrend => ({
   check_hours: 6,
   next_check_ms: 6 * 3_600_000,
   ...over,
+});
+
+describe("brainFlip", () => {
+  it("sends a short to FLAT at the midpoint", () => {
+    const flip = brainFlip(trend({ state: "SHORT" }), 80);
+
+    expect(flip).toMatchObject({ name: "midpoint", to: "FLAT", level: 100 });
+    expect(flip.pct).toBeCloseTo(25);
+  });
+
+  it("sends a long to FLAT at the midpoint", () => {
+    const flip = brainFlip(trend({ state: "LONG" }), 120);
+
+    expect(flip).toMatchObject({ name: "midpoint", to: "FLAT" });
+    expect(flip.pct).toBeCloseTo(-16.667, 2);
+  });
+
+  it("picks the nearer channel edge when flat", () => {
+    expect(brainFlip(trend(), 105)).toMatchObject({ name: "high", to: "LONG" });
+    expect(brainFlip(trend(), 93)).toMatchObject({ name: "low", to: "SHORT" });
+  });
 });
 
 describe("buildBrainTrendPath", () => {

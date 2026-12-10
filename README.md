@@ -206,7 +206,7 @@ uv run kavzitrader ui serve
 uv run kavzitrader ui demo
 ```
 
-The "How … is decided" panel has a tab per stage for the selected coin. Trend shows the daily trend state the pipeline scores, with its levels, its vote and the close that would flip it (the trend rule's own path when `trend_following` runs). Scout shows every reading, gate and pattern of the latest bar. Analyst and Trader show the latest call with its facts and reasoning. Each stage keeps its last 50 results per coin across restarts.
+The "Trend model" table lists every coin's daily trend: LONG/FLAT/SHORT under the LLM pipeline, with the channel, the move to the next flip, the TREND vote and the next check (the long/flat rule's state and weights when `trend_following` runs). The "How … is decided" panel has a tab per stage for the selected coin. Trend shows the daily trend state the pipeline scores, with its levels, its vote and the close that would flip it (the trend rule's own path when `trend_following` runs). Scout shows every reading, gate and pattern of the latest bar. Analyst and Trader show the latest call with its facts and reasoning. Each stage keeps its last 50 results per coin across restarts.
 
 `ui export-schema` regenerates the JSON Schema that the frontend builds its TypeScript types from.
 

@@ -50,9 +50,33 @@ function flipText(trend: BrainTrend, price: number): string {
   }
 }
 
+export interface BrainFlip {
+  level: number;
+  name: "high" | "midpoint" | "low";
+  to: BrainTrend["state"];
+  /** Move from the live price to the level, in percent. */
+  pct: number;
+}
+
+/** The nearest level whose close changes the state, measured from the live price. */
+export function brainFlip(trend: BrainTrend, price: number): BrainFlip {
+  const at = (lvl: number, name: BrainFlip["name"], to: BrainTrend["state"]): BrainFlip => ({
+    level: lvl,
+    name,
+    to,
+    pct: (lvl / price - 1) * 100,
+  });
+  if (trend.state !== "FLAT") return at(trend.mid, "midpoint", "FLAT");
+  const up = at(trend.upper, "high", "LONG");
+  const down = at(trend.lower, "low", "SHORT");
+  return Math.abs(up.pct) <= Math.abs(down.pct) ? up : down;
+}
+
+export const brainVote = (trend: BrainTrend): string => (trend.state === "FLAT" ? "none" : `+1 ${trend.state}`);
+
 /** The daily trend as the LLM pipeline sees it, step by step, against the live price. */
 export function buildBrainTrendPath(trend: BrainTrend, price: number): BrainTrendPath {
-  const vote = trend.state === "FLAT" ? "none" : `+1 ${trend.state}`;
+  const vote = brainVote(trend);
   return {
     steps: [
       { key: "direction", via: null, label: "Direction", value: trend.state, text: directionText(trend) },
