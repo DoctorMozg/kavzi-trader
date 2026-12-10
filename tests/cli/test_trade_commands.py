@@ -220,7 +220,11 @@ async def test_start_orchestrator_uses_configured_runtime_values(
         "LiveOrderFlowFetcher",
         lambda **_: object(),
     )
-    monkeypatch.setattr(composition, "LiveDependenciesProvider", lambda **_: object())
+    monkeypatch.setattr(
+        composition,
+        "LiveDependenciesProvider",
+        lambda **_: SimpleNamespace(trend_tracker=None),
+    )
     monkeypatch.setattr(spine_composition, "LiveAtrProvider", lambda *_: object())
     monkeypatch.setattr(spine_composition, "LivePriceProvider", lambda *_: object())
     monkeypatch.setattr(

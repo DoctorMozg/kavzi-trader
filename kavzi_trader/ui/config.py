@@ -18,6 +18,9 @@ class UiConfigSchema(BaseModel):
     port: Annotated[int, Field(ge=1, le=65535)] = 8780
     static_dir: Annotated[Path, Field()] = Path("ui/web/dist")
     max_decisions: Annotated[int, Field(ge=10)] = 300
+    # Scout, Analyst and Trader entries are kept per coin and stage instead,
+    # so one coin's 15m Scout bars never push another coin's Trader calls out.
+    max_stage_history: Annotated[int, Field(ge=1)] = 50
     max_trades: Annotated[int, Field(ge=10)] = 200
     max_closed_positions: Annotated[int, Field(ge=10)] = 200
     max_candles: Annotated[int, Field(ge=10)] = 500

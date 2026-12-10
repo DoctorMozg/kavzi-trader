@@ -1,5 +1,6 @@
 import type {
   UiAccountEventSchema,
+  UiBrainTrendEventSchema,
   UiCandleSchema,
   UiCandlesEventSchema,
   UiDecisionEventSchema,
@@ -31,6 +32,7 @@ export type CandlesEvent = UiCandlesEventSchema;
 export type Candle = UiCandleSchema;
 export type Stage = Decision["stage"];
 export type TrendState = UiTrendStateEventSchema;
+export type BrainTrend = UiBrainTrendEventSchema;
 export type TrendSymbol = UiTrendSymbolSchema;
 export type TrendDay = UiTrendDaySchema;
 export type VolSpikeReading = UiVolSpikeReadingSchema;

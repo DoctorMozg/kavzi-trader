@@ -17,7 +17,7 @@ _ANTHROPIC_KEY = "anthropic-key-VALUE-4"
 def make_config(llm_app_config: AppConfig) -> Callable[..., AppConfig]:
     def _make(
         binance_key: str = _BINANCE_KEY,
-        openrouter_key: str = _OPENROUTER_KEY,
+        anthropic_key: str = _ANTHROPIC_KEY,
     ) -> AppConfig:
         base = llm_app_config
         return base.model_copy(
@@ -34,8 +34,8 @@ def make_config(llm_app_config: AppConfig) -> Callable[..., AppConfig]:
                 ),
                 "brain": base.brain.model_copy(
                     update={
-                        "openrouter_api_key": SecretStr(openrouter_key),
-                        "anthropic_api_key": SecretStr(_ANTHROPIC_KEY),
+                        "openrouter_api_key": SecretStr(_OPENROUTER_KEY),
+                        "anthropic_api_key": SecretStr(anthropic_key),
                     },
                 ),
             },
@@ -84,11 +84,12 @@ def test_validate_paper_does_not_need_binance_keys(
 
 
 @pytest.mark.parametrize("mode_args", [(), ("--paper",)])
-def test_validate_fails_without_openrouter_key(
+def test_validate_fails_without_the_key_of_the_shipped_provider(
     make_config: Callable[..., AppConfig],
     mode_args: tuple[str, ...],
 ) -> None:
-    result = _run(make_config(openrouter_key=""), *mode_args)
+    # Every shipped agent, the synthesizer included, runs on the Anthropic API.
+    result = _run(make_config(anthropic_key=""), *mode_args)
 
     assert result.exit_code != 0
-    assert "KT_OPENROUTER_API_KEY" in str(result.exception)
+    assert "KT_ANTHROPIC_API_KEY" in str(result.exception)

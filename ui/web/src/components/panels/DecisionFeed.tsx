@@ -49,8 +49,14 @@ export function DecisionFeed() {
   const [stage, setStage] = useState<Stage | "">("");
   const listRef = useRef<HTMLUListElement>(null);
 
+  // Scout SKIPs arrive every bar for every coin; they show only when filtered to Scout.
   const live = decisions
-    .filter((d) => (!symbol || d.symbol === symbol) && (!stage || d.stage === stage))
+    .filter(
+      (d) =>
+        (!symbol || d.symbol === symbol) &&
+        (!stage || d.stage === stage) &&
+        (stage === "scout" || d.stage !== "scout" || d.verdict !== "SKIP"),
+    )
     .reverse();
   const { items, frozen, newCount, handlers, release } = useFrozenList(live);
 

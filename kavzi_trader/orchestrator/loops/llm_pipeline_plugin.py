@@ -24,6 +24,7 @@ from kavzi_trader.orchestrator.loops.reasoning_config import (
     ReasoningLoopConfigSchema,
 )
 from kavzi_trader.orchestrator.loops.symbol_state import SymbolStateTracker
+from kavzi_trader.orchestrator.providers.daily_trend_tracker import DailyTrendTracker
 from kavzi_trader.spine.filters.chain import PreTradeFilterChain
 from kavzi_trader.spine.filters.filter_chain_params_schema import (
     FilterChainParamsSchema,
@@ -60,6 +61,7 @@ class LlmPipelinePlugin:
         position_management: PositionManagementConfigSchema,
         reasoning_config: ReasoningLoopConfigSchema | None = None,
         clock: Clock = SYSTEM_CLOCK,
+        trend_tracker: DailyTrendTracker | None = None,
     ) -> None:
         self._symbols = symbols
         self._router = router
@@ -67,6 +69,7 @@ class LlmPipelinePlugin:
         self._interval_s = interval_s
         self._ui_recorder = ui_recorder
         self._clock = clock
+        self._trend_tracker = trend_tracker
         self._filter_chain = filter_chain
         self._reasoning_config = reasoning_config or ReasoningLoopConfigSchema()
         self._state = SymbolStateTracker()
@@ -97,6 +100,7 @@ class LlmPipelinePlugin:
         cycle_start = time.monotonic()
         logger.debug("LlmPipelinePlugin cycle %d starting", cycle)
         self._deps_provider.clear_cycle_cache()
+        await self._refresh_trends(ctx.now_ms)
         raw_results: list[SymbolOutcomeSchema | BaseException] = await asyncio.gather(
             *(
                 self._handle_symbol_timed(symbol, ctx.positions)
@@ -229,6 +233,13 @@ class LlmPipelinePlugin:
             return True
         open_symbols = self._get_open_position_symbols(cached_positions)
         return symbol in open_symbols
+
+    async def _refresh_trends(self, now_ms: int) -> None:
+        """Keeps every coin's daily trend current, not only coins Scout passes."""
+        if self._trend_tracker is None:
+            return
+        for symbol in self._symbols:
+            await self._trend_tracker.current(symbol, now_ms)
 
     async def _handle_symbol(
         self,

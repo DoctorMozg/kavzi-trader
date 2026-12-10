@@ -329,7 +329,14 @@ class TestApiKeyValidation:
                 **openrouter_only,
             }
         )
-        return base.model_copy(update={"brain": brain})
+        external = base.external_sources.model_copy(
+            update={
+                "synthesizer": base.external_sources.synthesizer.model_copy(
+                    update={"provider": LlmProvider.OPENROUTER}
+                )
+            }
+        )
+        return base.model_copy(update={"brain": brain, "external_sources": external})
 
     @staticmethod
     def _analyst_on_anthropic(config: AppConfig, key: str) -> AppConfig:

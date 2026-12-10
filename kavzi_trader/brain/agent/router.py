@@ -68,7 +68,7 @@ class PipelineResult:
 
 # Minimum algorithm confluence to escalate to the Analyst LLM. The Analyst
 # can add at most +3 points to the final confluence_score, so threshold is
-# (CONFLUENCE_ENTER_MIN - 3) = 3 with all 8 signals — below this, even a
+# (CONFLUENCE_ENTER_MIN - 3) = 3 with all 9 signals — below this, even a
 # perfect LLM bonus cannot reach the entry gate. Lowered when fewer signals
 # are available (see signal_adjusted_threshold).
 ANALYST_MIN_ALGO_CONFLUENCE = 3

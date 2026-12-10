@@ -2,6 +2,7 @@ import logging
 from datetime import UTC, datetime
 from decimal import Decimal
 
+from kavzi_trader.domain.daily_trend import DailyTrendSchema
 from kavzi_trader.domain.indicator_schemas import (
     BollingerBandsSchema,
     TechnicalIndicatorsSchema,
@@ -538,3 +539,51 @@ class TestEvaluateBoth:
             assert side.funding_favorable is False
             assert side.oi_supports_direction is False
             assert side.oi_funding_divergence is False
+
+
+class TestTrendSignal:
+    @staticmethod
+    def trend(state: str) -> DailyTrendSchema:
+        return DailyTrendSchema.model_validate(
+            {
+                "state": state,
+                "upper": Decimal(110),
+                "lower": Decimal(90),
+                "mid": Decimal(100),
+                "lookback": 20,
+                "check_hours": 6,
+            }
+        )
+
+    def test_scores_only_the_side_the_trend_points_to(
+        self, sample_candle, sample_indicators, sample_order_flow
+    ) -> None:
+        dual = ConfluenceCalculator().evaluate_both(
+            "LONG",
+            sample_candle,
+            sample_indicators,
+            sample_order_flow,
+            self.trend("SHORT"),
+        )
+
+        assert dual.short.trend_aligned is True
+        assert dual.long.trend_aligned is False
+        assert dual.long.available_signals == dual.short.available_signals == 9
+
+    def test_flat_trend_scores_neither_side(
+        self, sample_candle, sample_indicators, sample_order_flow
+    ) -> None:
+        calculator = ConfluenceCalculator()
+        with_trend = calculator.evaluate(
+            "LONG",
+            sample_candle,
+            sample_indicators,
+            sample_order_flow,
+            self.trend("FLAT"),
+        )
+        without = calculator.evaluate(
+            "LONG", sample_candle, sample_indicators, sample_order_flow
+        )
+
+        assert with_trend.score == without.score
+        assert with_trend.available_signals == without.available_signals + 1

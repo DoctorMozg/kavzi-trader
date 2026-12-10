@@ -51,13 +51,17 @@ KavziTrader uses a **Brain-Spine** split. The Brain is a tiered pipeline that de
 
 Trading runs on 15m candles of USDT-M perpetual futures (default leverage 5x, symbols in `trading.symbols`).
 
-Scout (`kavzi_trader/spine/filters/scout.py`) returns INTERESTING or SKIP. Analyst validates the setup and Trader produces the signal. Brain latency depends on the models and provider. The Spine reacts in under 100 ms.
+Scout (`kavzi_trader/spine/filters/scout.py`) returns INTERESTING or SKIP. Analyst validates the setup and scores its confluence. Trader produces the signal. Each LLM stage takes seconds, bounded by its `timeout_s`. The Spine reacts in under 100 ms.
 
 <p align="center"><img src="assets/gifs/scout-funnel.gif" alt="Candles fall onto the Scout funnel; nine of ten are skipped by rules and only one reaches the Analyst LLM" width="100%"></p>
 
-The defaults in [`config/config.yaml`](config/config.yaml) are `claude-sonnet-5-5` for Analyst and `claude-opus-5-5` for Trader.
+Model IDs are configurable. The current defaults in [`config/config.yaml`](config/config.yaml) call the Anthropic API directly: `claude-sonnet-5-5` for Analyst and `claude-opus-5-5` for Trader. Any agent can switch to OpenRouter with `provider: openrouter`.
 
-Every 5 minutes a cheap LLM synthesizer (`deepseek/deepseek-chat-v3-0324` via OpenRouter) condenses the external sources into a summary. It goes into the Analyst and Trader prompts. Scout doesn't use it.
+Confluence starts from 9 rule-based signals per direction: EMA stack, RSI, volume, volume spike, Bollinger position, funding, open interest, OI/funding divergence and the daily trend. The Analyst adds 0-3 points for order flow and price structure, for a 0-12 score. Regime gates (6 NORMAL, 7 HIGH and LOW, 8 EXTREME) scale down when some inputs are missing.
+
+The daily trend is the 20-day Donchian channel of the trend rule, read on both sides and checked at every 6h close. A close above the 20-day high is LONG, a close below the 20-day low is SHORT, and crossing back over the midpoint is FLAT. It adds a point to the side it points to, and both prompts show the state, each level's distance from price and what would flip it (`orchestrator/providers/daily_trend_tracker.py`).
+
+Every 5 minutes a cheap LLM synthesizer (`claude-sonnet-5-5` at low effort by default) condenses the external sources into a summary. It goes into the Analyst and Trader prompts. Scout doesn't use it.
 
 ```mermaid
 flowchart LR
@@ -151,7 +155,7 @@ Main configuration lives in `config/config.yaml`, loaded through `kavzi_trader.c
 
 Top-level sections: `system`, `api`, `brain`, `scout`, `trading`, `futures`, `risk`, `position_management`, `filters`, `redis`, `execution`, `events`, `orchestrator`, `monitoring`, `ui`, `external_sources`, `paper`.
 
-`strategy.active` picks what feeds the execution queue: `trend_following` (the default, a Donchian trend rule on daily levels checked at every 6h close, paper only, started with `--paper`) or `llm_pipeline` (Scout, Analyst, Trader). The LLM pipeline lost to buy-and-hold in its July 2026 replay; see `evals/README.md`.
+`strategy.active` picks what feeds the execution queue: `llm_pipeline` (the default, Scout, Analyst and Trader) or `trend_following` (a Donchian trend rule on daily levels checked at every 6h close, paper only, started with `--paper`). The LLM pipeline lost to buy-and-hold in its July 2026 replay, before it scored the daily trend; see `evals/README.md`.
 
 `paper.mode` is `PAPER`, `LIVE` or `DISABLED`. It also sets the initial balance, commission rate and `reset_on_start` (`false`, the default, keeps paper positions across restarts; trend following requires it).
 
@@ -159,8 +163,8 @@ Environment variables:
 
 - `KT_BINANCE_API_KEY`
 - `KT_BINANCE_API_SECRET`
-- `KT_ANTHROPIC_API_KEY` for the default Anthropic agents
-- `KT_OPENROUTER_API_KEY` for OpenRouter agents and the configured sentiment synthesizer
+- `KT_ANTHROPIC_API_KEY` (the default provider of Analyst, Trader, the synthesizer and the trend gate)
+- `KT_OPENROUTER_API_KEY` (only when an agent sets `provider: openrouter` in `config.yaml`)
 
 Paper validation (`config --validate --paper`) needs only the LLM keys for the providers in use.
 
@@ -218,6 +222,8 @@ uv run kavzitrader ui serve
 # Or try it with synthetic events, no trading needed
 uv run kavzitrader ui demo
 ```
+
+The "Trend model" table lists every coin's daily trend: LONG/FLAT/SHORT under the LLM pipeline, with the channel, the move to the next flip, the TREND vote and the next check (the long/flat rule's state and weights when `trend_following` runs). The Chart opens on the 15m timeframe by default with the daily trend channel, EMA 20/50/200, Bollinger Bands (20, 2σ), and synchronized Volume (with 20-bar SMA), RSI 14, MACD (12, 26, 9) and ATR% sub-panes, plus a crosshair readout of every value; a toggle switches to the `1D trend` view. The "How … is decided" panel has a tab per stage for the selected coin. Trend shows the daily trend state the pipeline scores, with its levels, its vote and the close that would flip it (the trend rule's own path when `trend_following` runs). Scout shows every reading, gate and pattern of the latest bar. Analyst and Trader show the latest call with its facts and reasoning. Each stage keeps its last 50 results per coin across restarts.
 
 <p align="center"><img src="assets/gifs/event-stream.gif" alt="Events from the orchestrator land in five Redis streams and are pushed to the dashboard over WebSocket" width="100%"></p>
 

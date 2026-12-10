@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from kavzi_trader.commons.time_utility import utc_now
 from kavzi_trader.domain.analyst_decision import AnalystDecisionSchema
 from kavzi_trader.domain.candlestick import CandlestickSchema
+from kavzi_trader.domain.daily_trend import DailyTrendSchema
 from kavzi_trader.domain.decision_message import DecisionMessageSchema
 from kavzi_trader.domain.execution_result import ExecutionResultSchema
 from kavzi_trader.domain.position_action import PositionActionSchema
@@ -25,6 +26,7 @@ from kavzi_trader.strategies.trend.trend_symbol_view_schema import (
 from kavzi_trader.strategies.trend.trend_view_schema import TrendViewSchema
 from kavzi_trader.ui.event_schemas import (
     UiAccountEventSchema,
+    UiBrainTrendEventSchema,
     UiCandleSchema,
     UiCandlesEventSchema,
     UiDecisionEventSchema,
@@ -38,6 +40,7 @@ from kavzi_trader.ui.event_schemas import (
     UiVolSpikeReadingSchema,
     UiVolSpikeRuleSchema,
 )
+from kavzi_trader.ui.pipeline_event_builder import PipelineEventBuilder
 from kavzi_trader.ui.publisher import UiPublisher
 
 
@@ -95,6 +98,8 @@ class UiEventRecorder:
         self._initial_balance_usdt = initial_balance_usdt
         self._is_paper = is_paper
         self._session_started_at_ms = session_started_at_ms or _now_ms()
+        self._pipeline_events = PipelineEventBuilder()
+        self._last_scout: dict[str, ScoutDecisionSchema] = {}
 
     async def record_pipeline(
         self,
@@ -104,45 +109,23 @@ class UiEventRecorder:
         trader: TradeDecisionSchema | None,
         latency_ms: int,
     ) -> None:
-        """Publish each stage reached; latency goes on the deepest stage only."""
+        """Publish each stage reached; latency goes on the deepest stage only.
+
+        A Scout result repeated from the bar cache is not published again, so
+        the per-coin history holds one Scout entry per bar.
+        """
         now_ms = _now_ms()
-        events = [
-            UiDecisionEventSchema(
-                ts_ms=now_ms,
-                symbol=symbol,
-                stage="scout",
-                verdict=scout.verdict,
-                summary=scout.reason,
-                reasoning=scout.pattern_detected,
-            ),
-        ]
+        build = self._pipeline_events
+        events: list[UiDecisionEventSchema] = []
+        if analyst is not None or self._last_scout.get(symbol) != scout:
+            events.append(build.scout(now_ms, symbol, scout))
+        self._last_scout[symbol] = scout
         if analyst is not None:
-            validity = "valid" if analyst.setup_valid else "invalid"
-            events.append(
-                UiDecisionEventSchema(
-                    ts_ms=now_ms,
-                    symbol=symbol,
-                    stage="analyst",
-                    verdict=analyst.direction if analyst.setup_valid else "INVALID",
-                    summary=(
-                        f"Setup {validity}, {analyst.direction}, "
-                        f"confluence {analyst.confluence_score}/11"
-                    ),
-                    reasoning=analyst.reasoning,
-                ),
-            )
+            events.append(build.analyst(now_ms, symbol, analyst))
         if trader is not None:
-            events.append(
-                UiDecisionEventSchema(
-                    ts_ms=now_ms,
-                    symbol=symbol,
-                    stage="trader",
-                    verdict=trader.action,
-                    summary=f"{trader.action}, confidence {trader.confidence:.0%}",
-                    reasoning=trader.reasoning,
-                    confidence=trader.confidence,
-                ),
-            )
+            events.append(build.trader(now_ms, symbol, trader))
+        if not events:
+            return
         events[-1] = events[-1].model_copy(update={"latency_ms": latency_ms})
         for event in events:
             await self._publisher.publish(event)
@@ -293,6 +276,24 @@ class UiEventRecorder:
                     for c in candles
                 ],
             ),
+        )
+
+    async def record_brain_trend(
+        self, symbol: str, trend: DailyTrendSchema, next_check_ms: int
+    ) -> None:
+        """Publish the daily trend state the LLM pipeline scores for one coin."""
+        await self._publisher.publish(
+            UiBrainTrendEventSchema(
+                ts_ms=_now_ms(),
+                symbol=symbol,
+                state=trend.state,
+                upper=float(trend.upper),
+                mid=float(trend.mid),
+                lower=float(trend.lower),
+                lookback=trend.lookback,
+                check_hours=trend.check_hours,
+                next_check_ms=next_check_ms,
+            )
         )
 
     async def record_trend_view(self, view: TrendViewSchema) -> None:

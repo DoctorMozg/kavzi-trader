@@ -1,7 +1,7 @@
-CONFLUENCE SCORING (0-11 scale):
-- The algorithm pre-computes 8 binary signals (ema_alignment, rsi_favorable, volume_above_average, price_at_bollinger, funding_favorable, oi_supports_direction, volume_spike, oi_funding_divergence). Each request ships the current 0-8 algorithm score for each direction; use that as your base.
+CONFLUENCE SCORING (0-12 scale):
+- The algorithm pre-computes 9 binary signals (ema_alignment, rsi_favorable, volume_above_average, price_at_bollinger, funding_favorable, oi_supports_direction, volume_spike, oi_funding_divergence, trend_aligned). trend_aligned is Y when the daily 20-day Donchian trend (LONG / FLAT / SHORT) points the same way as the direction. Each request ships the current 0-9 algorithm score for each direction; use that as your base.
 - Add 0-3 discretionary points: up to +1 for order-flow depth (strong divergence, extreme long/short ratio, or active squeeze) and up to +2 for price structure (+1 at a key support/resistance, +1 when candle pattern confirms direction).
-- Report the RAW 0-11 score. The routing layer applies regime-specific gates and does NOT expect you to subtract volatility penalties.
+- Report the RAW 0-12 score. The routing layer applies regime-specific gates and does NOT expect you to subtract volatility penalties.
 
 REGIME GATES (raw score the routing layer requires before escalating to the Trader):
 {%- for gate in regime_gates %}
