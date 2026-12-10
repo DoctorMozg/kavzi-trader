@@ -586,11 +586,12 @@ paper:
 # Strategy — which plugin feeds the execution queue
 # -----------------------------------------------------------------------------
 strategy:
-  # trend_following = Donchian trend rule on daily levels (default); paper only, needs
+  # trend_following = Donchian trend rule on daily levels; paper only, needs
   # paper.reset_on_start: false and --paper.
-  # llm_pipeline = Scout -> Analyst -> Trader. Its July 2026 replay lost 4% vs
-  # +7.8% buy-and-hold, with direction worse than random (evals/README.md).
-  active: trend_following
+  # llm_pipeline = Scout -> Analyst -> Trader, fed the same daily channel as a
+  # 9th confluence signal. Its July 2026 replay lost 4% vs +7.8% buy-and-hold,
+  # with direction worse than random (evals/README.md). Paper since 2026-12-10.
+  active: llm_pipeline
 
   # EXPERIMENTAL: the rule failed its 20/40/80 preregistration; lookback 20
   # alone is under a paper-only forward test until 2027-11-16. Since
