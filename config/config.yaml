@@ -545,12 +545,12 @@ external_sources:
 
   # Sentiment Synthesizer — cheap LLM that pre-digests raw external data
   # into a compact summary for Analyst/Trader consumption.
-  # Uses OpenRouter (same KT_OPENROUTER_API_KEY as brain agents) unless
-  # provider is "anthropic" (default model claude-sonnet-5-5, effort low).
+  # provider "anthropic" (KT_ANTHROPIC_API_KEY, default model claude-sonnet-5-5,
+  # effort low) or "openrouter" (KT_OPENROUTER_API_KEY, e.g. model_id
+  # "deepseek/deepseek-chat-v3-0324").
   synthesizer:
     enabled: true
-    provider: "openrouter"
-    model_id: "deepseek/deepseek-chat-v3-0324"
+    provider: "anthropic"
     temperature: 0.0
     retries: 1
 
