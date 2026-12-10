@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 from kavzi_trader.ui.event_schemas import (
+    DecisionStage,
     UiAccountEventSchema,
     UiCandleSchema,
     UiCandlesEventSchema,
@@ -44,11 +45,13 @@ def make_account(ts_ms: int = 1_000, balance: str = "1050") -> UiAccountEventSch
     )
 
 
-def make_decision(ts_ms: int = 1_000, symbol: str = "BTCUSDT") -> UiDecisionEventSchema:
+def make_decision(
+    ts_ms: int = 1_000, symbol: str = "BTCUSDT", stage: DecisionStage = "scout"
+) -> UiDecisionEventSchema:
     return UiDecisionEventSchema(
         ts_ms=ts_ms,
         symbol=symbol,
-        stage="scout",
+        stage=stage,
         verdict="INTERESTING",
         summary="EMA cross with volume",
     )
