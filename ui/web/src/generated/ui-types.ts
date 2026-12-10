@@ -49,8 +49,16 @@ export type TakeProfit1 = string | null;
 export type TsMs1 = number;
 export type Type1 = "position_closed";
 export type ClosedPositions = UiPositionClosedEventSchema[];
+export type Detail = string;
+export type Kind = "gate" | "criterion";
+export type Name = string;
+export type Passed = boolean;
+export type Checks = UiDecisionCheckSchema[];
 export type Confidence = number | null;
 export type EventId1 = string;
+export type Label = string;
+export type Value = string;
+export type Facts = UiDecisionFactSchema[];
 export type LatencyMs = number | null;
 export type Reasoning = string | null;
 export type Stage = "scout" | "analyst" | "trader" | "filter" | "position" | "trend" | "gate" | "execution";
@@ -210,8 +218,10 @@ export interface UiPositionClosedEventSchema {
  * One step of the Scout -> Analyst -> Trader pipeline or a position action.
  */
 export interface UiDecisionEventSchema {
+  checks: Checks;
   confidence: Confidence;
   event_id: EventId1;
+  facts: Facts;
   latency_ms: LatencyMs;
   reasoning: Reasoning;
   stage: Stage;
@@ -220,6 +230,22 @@ export interface UiDecisionEventSchema {
   ts_ms: TsMs2;
   type: Type2;
   verdict: Verdict;
+}
+/**
+ * A gate or criterion a stage evaluated, and whether it passed.
+ */
+export interface UiDecisionCheckSchema {
+  detail: Detail;
+  kind: Kind;
+  name: Name;
+  passed: Passed;
+}
+/**
+ * A labelled value a stage saw or produced, e.g. "RSI 14" = "42.0".
+ */
+export interface UiDecisionFactSchema {
+  label: Label;
+  value: Value;
 }
 export interface UiTradeEventSchema {
   confidence: Confidence1;

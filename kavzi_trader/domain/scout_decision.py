@@ -2,6 +2,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from kavzi_trader.domain.scout_inspection import ScoutInspectionSchema
+
 
 class ScoutDecisionSchema(BaseModel):
     """
@@ -14,5 +16,7 @@ class ScoutDecisionSchema(BaseModel):
     verdict: Annotated[Literal["INTERESTING", "SKIP"], Field(...)]
     reason: Annotated[str, Field(..., max_length=300)]
     pattern_detected: Annotated[str | None, Field(default=None, max_length=200)]
+    # Full gate/criterion breakdown for the dashboard; never sent to an LLM.
+    inspection: Annotated[ScoutInspectionSchema | None, Field(default=None)]
 
     model_config = ConfigDict(frozen=True)

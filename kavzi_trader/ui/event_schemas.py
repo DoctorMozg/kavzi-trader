@@ -64,6 +64,26 @@ class UiAccountEventSchema(BaseModel):
     model_config = UI_MODEL_CONFIG
 
 
+class UiDecisionFactSchema(BaseModel):
+    """A labelled value a stage saw or produced, e.g. "RSI 14" = "42.0"."""
+
+    label: Annotated[str, Field(..., min_length=1)]
+    value: Annotated[str, Field(...)]
+
+    model_config = UI_MODEL_CONFIG
+
+
+class UiDecisionCheckSchema(BaseModel):
+    """A gate or criterion a stage evaluated, and whether it passed."""
+
+    name: Annotated[str, Field(..., min_length=1)]
+    kind: Annotated[Literal["gate", "criterion"], Field(...)]
+    passed: Annotated[bool, Field(...)]
+    detail: Annotated[str, Field(...)]
+
+    model_config = UI_MODEL_CONFIG
+
+
 class UiDecisionEventSchema(BaseModel):
     """One step of the Scout -> Analyst -> Trader pipeline or a position action."""
 
@@ -77,6 +97,10 @@ class UiDecisionEventSchema(BaseModel):
     reasoning: Annotated[str | None, Field()] = None
     confidence: Annotated[float | None, Field(ge=0.0, le=1.0)] = None
     latency_ms: Annotated[int | None, Field(ge=0)] = None
+    facts: Annotated[list[UiDecisionFactSchema], Field()] = Field(default_factory=list)
+    checks: Annotated[list[UiDecisionCheckSchema], Field()] = Field(
+        default_factory=list
+    )
 
     model_config = UI_MODEL_CONFIG
 

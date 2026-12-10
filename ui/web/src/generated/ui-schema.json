@@ -153,9 +153,50 @@
       "title": "UiCandlesEventSchema",
       "type": "object"
     },
+    "UiDecisionCheckSchema": {
+      "description": "A gate or criterion a stage evaluated, and whether it passed.",
+      "properties": {
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "gate",
+            "criterion"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "passed",
+        "detail"
+      ],
+      "title": "UiDecisionCheckSchema",
+      "type": "object"
+    },
     "UiDecisionEventSchema": {
       "description": "One step of the Scout -> Analyst -> Trader pipeline or a position action.",
       "properties": {
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/UiDecisionCheckSchema"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
         "confidence": {
           "anyOf": [
             {
@@ -173,6 +214,13 @@
         "event_id": {
           "title": "Event Id",
           "type": "string"
+        },
+        "facts": {
+          "items": {
+            "$ref": "#/$defs/UiDecisionFactSchema"
+          },
+          "title": "Facts",
+          "type": "array"
         },
         "latency_ms": {
           "anyOf": [
@@ -248,9 +296,31 @@
         "summary",
         "reasoning",
         "confidence",
-        "latency_ms"
+        "latency_ms",
+        "facts",
+        "checks"
       ],
       "title": "UiDecisionEventSchema",
+      "type": "object"
+    },
+    "UiDecisionFactSchema": {
+      "description": "A labelled value a stage saw or produced, e.g. \"RSI 14\" = \"42.0\".",
+      "properties": {
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "title": "UiDecisionFactSchema",
       "type": "object"
     },
     "UiEvent": {
