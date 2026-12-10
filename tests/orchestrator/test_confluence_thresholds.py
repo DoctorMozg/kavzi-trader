@@ -50,8 +50,8 @@ def test_reject_band_below_every_gate() -> None:
     ("available", "expected"),
     [
         (ALGO_SIGNAL_COUNT, {"NORMAL": 6, "HIGH": 7, "LOW": 7, "EXTREME": 8}),
-        (6, {"NORMAL": 5, "HIGH": 6, "LOW": 6, "EXTREME": 7}),
-        (5, {"NORMAL": 5, "HIGH": 6, "LOW": 6, "EXTREME": 6}),
+        (6, {"NORMAL": 5, "HIGH": 6, "LOW": 6, "EXTREME": 6}),
+        (5, {"NORMAL": 4, "HIGH": 5, "LOW": 5, "EXTREME": 6}),
     ],
 )
 def test_effective_gate_scales_with_available_signals(
@@ -73,7 +73,7 @@ def test_effective_gate_rejects_out_of_range_availability() -> None:
 
 @pytest.mark.parametrize(
     ("available", "expected"),
-    [(ALGO_SIGNAL_COUNT, 3), (5, 2), (0, 0)],
+    [(ALGO_SIGNAL_COUNT, 3), (6, 2), (5, 1), (0, 0)],
 )
 def test_effective_min_algo_follows_normal_gate_reduction(
     available: int,
@@ -82,7 +82,9 @@ def test_effective_min_algo_follows_normal_gate_reduction(
     assert signal_adjusted_threshold(3, available) == expected
 
 
-@pytest.mark.parametrize(("available", "shift"), [(8, 0), (6, 1), (5, 1)])
+@pytest.mark.parametrize(
+    ("available", "shift"), [(ALGO_SIGNAL_COUNT, 0), (8, 0), (6, 1), (5, 2)]
+)
 def test_gates_threshold_shift_matches_normal_gate_drop(
     available: int, shift: int
 ) -> None:

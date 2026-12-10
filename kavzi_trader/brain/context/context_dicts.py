@@ -93,6 +93,7 @@ class AnalystContextDict(MarketContextDict):
     sentiment_bias: str | None
     sentiment_confidence_adjustment: str | None
     htf_trend: str | None
+    daily_trend: str | None
 
 
 class TraderContextDict(MarketContextDict):
@@ -119,6 +120,7 @@ class TraderContextDict(MarketContextDict):
     sentiment_bias: str | None
     sentiment_confidence_adjustment: str | None
     atr_fallback_targets: list[ATRFallbackTargetDict]
+    daily_trend: str | None
 
 
 class RegimeGateDict(TypedDict):

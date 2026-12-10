@@ -1,0 +1,6 @@
+{% if daily_trend %}
+DAILY TREND: {{ daily_trend }}
+The daily trend is the slow, multi-week direction the separate trend rule trades. A setup with it scores TREND:Y; a setup against it is a counter-trend trade and needs its own reason. Note in your reasoning whether your direction aligns with the daily trend and how close price is to the level that would flip it.
+{% else %}
+DAILY TREND: unavailable (TREND scores N and the gate is scaled down).
+{% endif %}

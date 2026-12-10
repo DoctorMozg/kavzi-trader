@@ -64,14 +64,14 @@ class PipelineEventBuilder:
             verdict=analyst.direction if analyst.setup_valid else "INVALID",
             summary=(
                 f"Setup {validity}, {analyst.direction}, "
-                f"confluence {analyst.confluence_score}/11"
+                f"confluence {analyst.confluence_score}/12"
             ),
             reasoning=analyst.reasoning,
             facts=_facts(
                 {
                     "Setup": validity,
                     "Direction": analyst.direction,
-                    "Confluence": f"{analyst.confluence_score}/11",
+                    "Confluence": f"{analyst.confluence_score}/12",
                     **levels,
                 }
             ),

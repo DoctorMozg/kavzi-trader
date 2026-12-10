@@ -9,6 +9,7 @@ from kavzi_trader.brain.schemas.dependencies import (
 )
 from kavzi_trader.domain.algorithm_confluence import DualConfluenceSchema
 from kavzi_trader.domain.candlestick import CandlestickSchema
+from kavzi_trader.domain.daily_trend import DailyTrendSchema
 from kavzi_trader.domain.indicator_schemas import TechnicalIndicatorsSchema
 from kavzi_trader.domain.scout_dependencies import ScoutDependenciesSchema
 from kavzi_trader.domain.state_schemas import AccountStateSchema, PositionSchema
@@ -21,6 +22,7 @@ from kavzi_trader.orchestrator.futures_config import FuturesConfigSchema
 from kavzi_trader.orchestrator.providers.analysis_context_schema import (
     AnalysisContextSchema,
 )
+from kavzi_trader.orchestrator.providers.daily_trend_tracker import DailyTrendTracker
 from kavzi_trader.orchestrator.providers.market_data_cache import MarketDataCache
 from kavzi_trader.orchestrator.providers.symbol_cycle_snapshot_schema import (
     SymbolCycleSnapshotSchema,
@@ -65,6 +67,7 @@ class LiveDependenciesProvider:
         futures_config: FuturesConfigSchema | None = None,
         external_cache: ExternalDataCache | None = None,
         tier_registry: SymbolTierRegistry | None = None,
+        trend_tracker: DailyTrendTracker | None = None,
     ) -> None:
         self._cache = cache
         self._confluence = confluence_calculator
@@ -74,6 +77,7 @@ class LiveDependenciesProvider:
         self._futures_config = futures_config or FuturesConfigSchema.model_validate({})
         self._external_cache = external_cache
         self._tier_registry = tier_registry
+        self._trend_tracker = trend_tracker
         self._cycle_cache: dict[str, SymbolCycleSnapshotSchema] = {}
         self._cycle_account_state: AccountStateSchema | None = None
         self._cycle_positions: list[PositionSchema] | None = None
@@ -121,6 +125,7 @@ class LiveDependenciesProvider:
         candle: CandlestickSchema,
         indicators: TechnicalIndicatorsSchema,
         order_flow: OrderFlowSchema | None,
+        daily_trend: DailyTrendSchema | None,
     ) -> DualConfluenceSchema:
         detected_side = self._detect_side(symbol)
         dual = self._confluence.evaluate_both(
@@ -128,13 +133,16 @@ class LiveDependenciesProvider:
             candle,
             indicators,
             order_flow,
+            daily_trend,
         )
         logger.debug(
-            "Dual confluence for %s: detected_side=%s long=%d/8 short=%d/8",
+            "Dual confluence for %s: detected_side=%s long=%d/%d short=%d/%d",
             symbol,
             detected_side,
             dual.long.score,
+            dual.long.available_signals,
             dual.short.score,
+            dual.short.available_signals,
         )
         return dual
 
@@ -180,7 +188,15 @@ class LiveDependenciesProvider:
             atr_pct_history=self._cache.get_atr_pct_history(symbol),
         )
 
-    def _resolve_analysis_context(self, symbol: str) -> AnalysisContextSchema:
+    async def _get_daily_trend(self, symbol: str) -> DailyTrendSchema | None:
+        if self._trend_tracker is None:
+            return None
+        now_ms = int(datetime.now(UTC).timestamp() * 1000)
+        return await self._trend_tracker.current(symbol, now_ms)
+
+    def _resolve_analysis_context(
+        self, symbol: str, daily_trend: DailyTrendSchema | None
+    ) -> AnalysisContextSchema:
         indicators = self._cache.get_indicators(symbol)
         if indicators is None:
             msg = f"Indicators not yet available for {symbol}"
@@ -200,6 +216,7 @@ class LiveDependenciesProvider:
                 candles[-1],
                 indicators,
                 order_flow,
+                daily_trend,
             )
 
         return AnalysisContextSchema(
@@ -207,6 +224,7 @@ class LiveDependenciesProvider:
             candles=candles,
             order_flow=order_flow,
             confluence=snapshot.confluence,
+            daily_trend=daily_trend,
         )
 
     def _get_htf_trend(
@@ -238,7 +256,9 @@ class LiveDependenciesProvider:
         return summary
 
     async def get_analyst(self, symbol: str) -> AnalystDependenciesSchema:
-        context = self._resolve_analysis_context(symbol)
+        context = self._resolve_analysis_context(
+            symbol, await self._get_daily_trend(symbol)
+        )
         candles = context.candles
         return AnalystDependenciesSchema.model_validate(
             {
@@ -251,6 +271,7 @@ class LiveDependenciesProvider:
                 "algorithm_confluence": context.confluence,
                 "volatility_regime": self._get_regime(symbol),
                 "htf_trend": self._get_htf_trend(symbol, candles),
+                "daily_trend": context.daily_trend,
                 "leverage": self._get_leverage(symbol),
                 "sentiment_summary": self._get_sentiment(),
                 "symbol_tier": self._get_symbol_tier(symbol),
@@ -259,7 +280,9 @@ class LiveDependenciesProvider:
         )
 
     async def get_trader(self, symbol: str) -> TradingDependenciesSchema:
-        context = self._resolve_analysis_context(symbol)
+        context = self._resolve_analysis_context(
+            symbol, await self._get_daily_trend(symbol)
+        )
         candles = context.candles
         account_state = await self._get_cached_account_state()
         open_positions = await self._get_cached_positions()
@@ -275,6 +298,7 @@ class LiveDependenciesProvider:
                 "algorithm_confluence": context.confluence,
                 "volatility_regime": self._get_regime(symbol),
                 "htf_trend": self._get_htf_trend(symbol, candles),
+                "daily_trend": context.daily_trend,
                 "account_state": account_state,
                 "open_positions": open_positions,
                 "leverage": self._get_leverage(symbol),

@@ -34,6 +34,7 @@ from kavzi_trader.orchestrator.loops.order_flow import OrderFlowLoop
 from kavzi_trader.orchestrator.loops.strategy import StrategyLoop
 from kavzi_trader.orchestrator.loops.ui_snapshot import UiSnapshotLoop
 from kavzi_trader.orchestrator.orchestrator import TradingOrchestrator
+from kavzi_trader.orchestrator.providers.daily_trend_tracker import DailyTrendTracker
 from kavzi_trader.orchestrator.providers.live_dependencies_provider import (
     LiveDependenciesProvider,
 )
@@ -300,7 +301,7 @@ class OrchestratorComposer:
     ) -> StrategyWiringSchema:
         if self._config.strategy.active == "trend_following":
             return self._create_trend_wiring(exchange, services)
-        return self._create_llm_wiring(services, cache)
+        return self._create_llm_wiring(exchange, services, cache)
 
     def _create_trend_wiring(
         self, exchange: ExchangeClient, services: RuntimeServicesSchema
@@ -360,7 +361,10 @@ class OrchestratorComposer:
         )
 
     def _create_llm_wiring(
-        self, services: RuntimeServicesSchema, cache: MarketDataCache
+        self,
+        exchange: ExchangeClient,
+        services: RuntimeServicesSchema,
+        cache: MarketDataCache,
     ) -> StrategyWiringSchema:
         config = self._config
         prompt_loader = PromptLoader()
@@ -388,6 +392,7 @@ class OrchestratorComposer:
             futures_config=config.futures,
             external_cache=external_cache,
             tier_registry=self._tier_registry,
+            trend_tracker=self._create_trend_tracker(exchange),
         )
         router = self._create_router(factory, prompt_loader, fgi_gate)
         loop = self._create_reasoning_loop(
@@ -397,6 +402,20 @@ class OrchestratorComposer:
             self._spine.create_filter_chain(fgi_gate),
         )
         return StrategyWiringSchema(loop=loop, external_loop=external_loop)
+
+    def _create_trend_tracker(self, exchange: ExchangeClient) -> DailyTrendTracker:
+        # The Brain reads the same channel and check cadence the trend rule uses.
+        trend = self._config.strategy.trend_following
+        return DailyTrendTracker(
+            DailyBarSource(exchange),
+            (
+                None
+                if trend.check_hours == DAILY_CHECK_HOURS
+                else IntradayBarSource(exchange, trend.check_hours)
+            ),
+            lookback=min(trend.lookbacks),
+            check_hours=trend.check_hours,
+        )
 
     def _paper_balance_usdt(self) -> Decimal:
         if self._paper_balance is not None:

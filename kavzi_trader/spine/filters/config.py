@@ -107,7 +107,7 @@ class FilterConfigSchema(BaseModel):
 
     movement_bypass_confluence_min: Annotated[
         int,
-        Field(default=7, ge=0, le=11),
+        Field(default=7, ge=0, le=12),
     ] = 7
 
     fgi_extreme_fear_threshold: Annotated[
@@ -127,12 +127,12 @@ class FilterConfigSchema(BaseModel):
     # (shorting into euphoria is the documented loss pattern). 7 = NORMAL gate + 1.
     fgi_elevated_greed_confluence_min: Annotated[
         int,
-        Field(default=7, ge=0, le=11),
+        Field(default=7, ge=0, le=12),
     ] = 7
 
     fgi_fear_bypass_confluence_min: Annotated[
         int,
-        Field(default=9, ge=0, le=11),
+        Field(default=9, ge=0, le=12),
     ] = 9
     fgi_fear_bypass_size_multiplier: Annotated[
         Decimal,
