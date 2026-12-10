@@ -1,5 +1,6 @@
 import logging
 from decimal import Decimal
+from typing import Protocol
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict
@@ -24,6 +25,12 @@ HOURS_PER_DAY = 24
 HISTORY_DAYS = 120
 
 
+class BrainTrendReporter(Protocol):
+    async def record_brain_trend(
+        self, symbol: str, trend: DailyTrendSchema, next_check_ms: int
+    ) -> None: ...
+
+
 class _CachedTrendSchema(BaseModel):
     slot_ms: int
     trend: DailyTrendSchema
@@ -44,6 +51,7 @@ class DailyTrendTracker:
         intraday: IntradayCloseProvider | None,
         lookback: int,
         check_hours: int,
+        reporter: BrainTrendReporter | None = None,
     ) -> None:
         if lookback < 1:
             msg = f"lookback must be positive, got {lookback}"
@@ -57,6 +65,7 @@ class DailyTrendTracker:
         self._check_hours = check_hours
         self._check_ms = check_hours * HOUR_MS
         self._machine = TwoSidedChannelStateMachine()
+        self._reporter = reporter
         self._cache: dict[str, _CachedTrendSchema] = {}
 
     async def current(self, symbol: str, now_ms: int) -> DailyTrendSchema | None:
@@ -83,7 +92,21 @@ class DailyTrendTracker:
             trend.mid,
             trend.lower,
         )
+        await self._report(symbol, trend, slot_ms + self._check_ms)
         return trend
+
+    async def _report(
+        self, symbol: str, trend: DailyTrendSchema, next_check_ms: int
+    ) -> None:
+        if self._reporter is None:
+            return
+        try:
+            await self._reporter.record_brain_trend(symbol, trend, next_check_ms)
+        except Exception:
+            # The dashboard is optional; a failed publish must not drop the trend.
+            logger.exception(
+                "Brain trend report failed for %s", symbol, extra={"symbol": symbol}
+            )
 
     async def _compute(self, symbol: str, now_ms: int) -> DailyTrendSchema:
         daily = await self._daily.closes(symbol, HISTORY_DAYS, now_ms)

@@ -1,5 +1,6 @@
 import type {
   Account,
+  BrainTrend,
   Candle,
   CandlesEvent,
   ClosedPosition,
@@ -45,6 +46,7 @@ export interface DashboardState {
   candles: Record<string, Candle[]>;
   candleInterval: string | null;
   trend: TrendState | null;
+  brainTrends: Record<string, BrainTrend>;
 }
 
 export const initialState: DashboardState = {
@@ -56,6 +58,7 @@ export const initialState: DashboardState = {
   candles: {},
   candleInterval: null,
   trend: null,
+  brainTrends: {},
 };
 
 function capTail<T>(items: T[], cap: number): T[] {
@@ -97,6 +100,8 @@ function applyEvent(state: DashboardState, event: UiEventPayload): DashboardStat
       return applyCandles(state, event);
     case "trend_state":
       return { ...state, trend: event };
+    case "brain_trend":
+      return { ...state, brainTrends: { ...state.brainTrends, [event.symbol]: event } };
   }
 }
 
@@ -117,6 +122,7 @@ export function applyMessage(state: DashboardState, msg: ServerMessage): Dashboa
       ),
       candleInterval: snapshot.candle_interval,
       trend: snapshot.trend,
+      brainTrends: Object.fromEntries(snapshot.brain_trends.map((t) => [t.symbol, t])),
     };
   }
   return { ...applyEvent(state, msg.event), seq: msg.seq };

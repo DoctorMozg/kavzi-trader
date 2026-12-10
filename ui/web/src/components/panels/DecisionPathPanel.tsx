@@ -4,13 +4,14 @@ import { useSelectedSymbol } from "@/components/panels/SymbolTabs";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState, Panel, PanelHeader } from "@/components/ui/panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { type BrainTrendStep, buildBrainTrendPath } from "@/lib/brainTrend";
 import { buildDecisionPath, type PathStep } from "@/lib/decisionPath";
 import { checkSchedule } from "@/lib/trend";
 import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/state/store";
 
-function Step({ step, index }: { step: PathStep; index: number }) {
+function Step({ step, index }: { step: PathStep | BrainTrendStep; index: number }) {
   const isDirection = step.key === "direction";
   return (
     <li>
@@ -32,7 +33,12 @@ function Step({ step, index }: { step: PathStep; index: number }) {
         <span
           className={cn(
             "text-sm font-semibold tabular-nums",
-            isDirection && (step.value.startsWith("LONG") ? "text-profit" : "text-muted-foreground"),
+            isDirection &&
+              (step.value.startsWith("LONG")
+                ? "text-profit"
+                : step.value.startsWith("SHORT")
+                  ? "text-loss"
+                  : "text-muted-foreground"),
           )}
         >
           {step.value}
@@ -44,6 +50,40 @@ function Step({ step, index }: { step: PathStep; index: number }) {
 }
 
 type InspectorTab = "trend" | "scout" | "analyst" | "trader";
+
+function NextChange({ text }: { text: string }) {
+  return (
+    <div className="rounded-sm border bg-muted p-2 text-xs leading-snug">
+      <Badge tone="read" className="mr-1.5">
+        next change
+      </Badge>
+      {text}
+    </div>
+  );
+}
+
+function BrainTrendPath({ symbolName }: { symbolName: string }) {
+  const trend = useStore((s) => s.data.brainTrends[symbolName]);
+  const account = useStore((s) => s.data.account);
+  if (!trend) return <EmptyState>Waiting for this coin's first daily trend check</EmptyState>;
+  const live = Number(account?.prices[symbolName]);
+  const price = Number.isFinite(live) && live > 0 ? live : trend.mid;
+  const path = buildBrainTrendPath(trend, price);
+  return (
+    <div className="space-y-3 p-3">
+      <ol className="space-y-1">
+        {path.steps.map((step, i) => (
+          <Step key={step.key} step={step} index={i} />
+        ))}
+      </ol>
+      <NextChange text={path.next} />
+      <p className="text-[11px] text-muted-foreground">
+        The LLM pipeline's view of the daily trend: long/flat/short, not traded on its own. It only
+        scores and informs Analyst and Trader setups.
+      </p>
+    </div>
+  );
+}
 
 function TrendPath({ symbolName }: { symbolName: string }) {
   const trend = useStore((s) => s.data.trend);
@@ -70,12 +110,7 @@ function TrendPath({ symbolName }: { symbolName: string }) {
           <Step key={step.key} step={step} index={i} />
         ))}
       </ol>
-      <div className="rounded-sm border bg-muted p-2 text-xs leading-snug">
-        <Badge tone="read" className="mr-1.5">
-          next change
-        </Badge>
-        {path.next}
-      </div>
+      <NextChange text={path.next} />
       <p className="text-[11px] text-muted-foreground">
         Steps 1 to 3 run {checkSchedule(trend)}. Only step 1 can open or close a position;
         steps 2 to 6 decide how much and how safely.
@@ -86,7 +121,8 @@ function TrendPath({ symbolName }: { symbolName: string }) {
 
 export function DecisionPathPanel() {
   const symbolName = useSelectedSymbol();
-  const hasTrend = useStore((s) => s.data.trend !== null);
+  const hasBrainTrend = useStore((s) => Object.keys(s.data.brainTrends).length > 0);
+  const hasTrend = useStore((s) => s.data.trend !== null) || hasBrainTrend;
   const [tab, setTab] = useState<InspectorTab | null>(null);
   // Until the reader picks a tab, open the one the running strategy fills.
   const active = tab ?? (hasTrend ? "trend" : "scout");
@@ -103,7 +139,7 @@ export function DecisionPathPanel() {
           <TabsTrigger value="trader">Trader</TabsTrigger>
         </TabsList>
         <TabsContent value="trend">
-          <TrendPath symbolName={symbolName} />
+          {hasBrainTrend ? <BrainTrendPath symbolName={symbolName} /> : <TrendPath symbolName={symbolName} />}
         </TabsContent>
         {(["scout", "analyst", "trader"] as const).map((stage) => (
           <TabsContent key={stage} value={stage}>

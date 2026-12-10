@@ -1776,3 +1776,23 @@ async def test_filter_chain_gets_threshold_shift_from_gates(
 
     params = mock_filter_chain.evaluate.call_args.args[0]
     assert params.confluence_threshold_shift == shift
+
+
+@pytest.mark.asyncio
+async def test_tick_refreshes_the_daily_trend_of_every_coin() -> None:
+    tracker = AsyncMock()
+    plugin = LlmPipelinePlugin(
+        clock=_FROZEN_CLOCK,
+        position_management=PositionManagementConfigSchema(),
+        symbols=["BTCUSDT", "ETHUSDT"],
+        router=AsyncMock(run=AsyncMock(return_value=_make_trade_result())),
+        deps_provider=DummyDepsProvider(_build_deps()),
+        trend_tracker=tracker,
+    )
+
+    await _run_one_tick(plugin, AsyncMock())
+
+    assert [c.args[0] for c in tracker.current.await_args_list] == [
+        "BTCUSDT",
+        "ETHUSDT",
+    ]

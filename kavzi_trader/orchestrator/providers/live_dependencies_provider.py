@@ -91,6 +91,10 @@ class LiveDependenciesProvider:
             return min(configured, tier_config.max_leverage)
         return configured
 
+    @property
+    def trend_tracker(self) -> DailyTrendTracker | None:
+        return self._trend_tracker
+
     def clear_cycle_cache(self) -> None:
         self._cycle_cache.clear()
         self._cycle_account_state = None

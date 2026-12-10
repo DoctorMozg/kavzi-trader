@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from kavzi_trader.commons.time_utility import utc_now
 from kavzi_trader.domain.analyst_decision import AnalystDecisionSchema
 from kavzi_trader.domain.candlestick import CandlestickSchema
+from kavzi_trader.domain.daily_trend import DailyTrendSchema
 from kavzi_trader.domain.decision_message import DecisionMessageSchema
 from kavzi_trader.domain.execution_result import ExecutionResultSchema
 from kavzi_trader.domain.position_action import PositionActionSchema
@@ -25,6 +26,7 @@ from kavzi_trader.strategies.trend.trend_symbol_view_schema import (
 from kavzi_trader.strategies.trend.trend_view_schema import TrendViewSchema
 from kavzi_trader.ui.event_schemas import (
     UiAccountEventSchema,
+    UiBrainTrendEventSchema,
     UiCandleSchema,
     UiCandlesEventSchema,
     UiDecisionEventSchema,
@@ -274,6 +276,24 @@ class UiEventRecorder:
                     for c in candles
                 ],
             ),
+        )
+
+    async def record_brain_trend(
+        self, symbol: str, trend: DailyTrendSchema, next_check_ms: int
+    ) -> None:
+        """Publish the daily trend state the LLM pipeline scores for one coin."""
+        await self._publisher.publish(
+            UiBrainTrendEventSchema(
+                ts_ms=_now_ms(),
+                symbol=symbol,
+                state=trend.state,
+                upper=float(trend.upper),
+                mid=float(trend.mid),
+                lower=float(trend.lower),
+                lookback=trend.lookback,
+                check_hours=trend.check_hours,
+                next_check_ms=next_check_ms,
+            )
         )
 
     async def record_trend_view(self, view: TrendViewSchema) -> None:

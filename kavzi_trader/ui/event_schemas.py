@@ -231,13 +231,31 @@ class UiTrendStateEventSchema(BaseModel):
     model_config = UI_MODEL_CONFIG
 
 
+class UiBrainTrendEventSchema(BaseModel):
+    """Daily Donchian state the LLM pipeline scores, one coin per event."""
+
+    type: Annotated[Literal["brain_trend"], Field()] = "brain_trend"
+    ts_ms: Annotated[int, Field(..., ge=0)]
+    symbol: Annotated[str, Field(..., min_length=1)]
+    state: Annotated[Literal["LONG", "FLAT", "SHORT"], Field(...)]
+    upper: Annotated[float, Field(..., gt=0)]
+    mid: Annotated[float, Field(..., gt=0)]
+    lower: Annotated[float, Field(..., gt=0)]
+    lookback: Annotated[int, Field(..., ge=1)]
+    check_hours: Annotated[int, Field(..., ge=1, le=24)]
+    next_check_ms: Annotated[int, Field(..., ge=0)]
+
+    model_config = UI_MODEL_CONFIG
+
+
 type UiEvent = Annotated[
     UiAccountEventSchema
     | UiDecisionEventSchema
     | UiTradeEventSchema
     | UiPositionClosedEventSchema
     | UiCandlesEventSchema
-    | UiTrendStateEventSchema,
+    | UiTrendStateEventSchema
+    | UiBrainTrendEventSchema,
     Field(discriminator="type"),
 ]
 

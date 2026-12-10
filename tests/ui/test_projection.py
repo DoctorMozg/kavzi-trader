@@ -6,6 +6,7 @@ from kavzi_trader.ui.config import UiConfigSchema
 from kavzi_trader.ui.server.projection import UiStateProjection
 from tests.ui.factories import (
     make_account,
+    make_brain_trend,
     make_candles,
     make_close,
     make_decision,
@@ -44,6 +45,19 @@ class TestUiStateProjection:
         account = projection.snapshot_message().snapshot.account
         assert account is not None
         assert account.balance_usdt == Decimal(1100)
+
+    def test_brain_trend_keeps_latest_per_coin_sorted(
+        self, projection: UiStateProjection
+    ) -> None:
+        projection.apply(make_brain_trend("SOLUSDT", "LONG"))
+        projection.apply(make_brain_trend("BTCUSDT", "FLAT"))
+        projection.apply(make_brain_trend("BTCUSDT", "SHORT"))
+
+        trends = projection.snapshot_message().snapshot.brain_trends
+        assert [(t.symbol, t.state) for t in trends] == [
+            ("BTCUSDT", "SHORT"),
+            ("SOLUSDT", "LONG"),
+        ]
 
     def test_trend_state_replaces_previous(self, projection: UiStateProjection) -> None:
         assert projection.snapshot_message().snapshot.trend is None

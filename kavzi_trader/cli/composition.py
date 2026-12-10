@@ -392,7 +392,7 @@ class OrchestratorComposer:
             futures_config=config.futures,
             external_cache=external_cache,
             tier_registry=self._tier_registry,
-            trend_tracker=self._create_trend_tracker(exchange),
+            trend_tracker=self._create_trend_tracker(exchange, services),
         )
         router = self._create_router(factory, prompt_loader, fgi_gate)
         loop = self._create_reasoning_loop(
@@ -403,7 +403,9 @@ class OrchestratorComposer:
         )
         return StrategyWiringSchema(loop=loop, external_loop=external_loop)
 
-    def _create_trend_tracker(self, exchange: ExchangeClient) -> DailyTrendTracker:
+    def _create_trend_tracker(
+        self, exchange: ExchangeClient, services: RuntimeServicesSchema
+    ) -> DailyTrendTracker:
         # The Brain reads the same channel and check cadence the trend rule uses.
         trend = self._config.strategy.trend_following
         return DailyTrendTracker(
@@ -415,6 +417,7 @@ class OrchestratorComposer:
             ),
             lookback=min(trend.lookbacks),
             check_hours=trend.check_hours,
+            reporter=services.ui_recorder,
         )
 
     def _paper_balance_usdt(self) -> Decimal:
@@ -627,6 +630,7 @@ class OrchestratorComposer:
             ui_recorder=services.ui_recorder,
             filter_chain=filter_chain,
             position_management=self._config.position_management,
+            trend_tracker=deps_provider.trend_tracker,
         )
         return StrategyLoop(
             plugin=plugin,

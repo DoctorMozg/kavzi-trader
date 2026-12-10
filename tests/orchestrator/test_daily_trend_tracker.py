@@ -3,6 +3,7 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
+from kavzi_trader.domain.daily_trend import DailyTrendSchema
 from kavzi_trader.orchestrator.providers.daily_trend_tracker import (
     DAY_MS,
     DailyTrendTracker,
@@ -46,6 +47,19 @@ class FakeSixHour:
             open_time_ms=[first_day_ms + i * SIX_HOURS_MS for i in range(len(closes))],
             closes=closes,
         )
+
+
+class RecordingReporter:
+    def __init__(self, *, fail: bool = False) -> None:
+        self.fail = fail
+        self.calls: list[tuple[str, str, int]] = []
+
+    async def record_brain_trend(
+        self, symbol: str, trend: DailyTrendSchema, next_check_ms: int
+    ) -> None:
+        if self.fail:
+            raise ConnectionError("redis down")
+        self.calls.append((symbol, trend.state, next_check_ms))
 
 
 @pytest.fixture
@@ -113,6 +127,26 @@ class TestDailyTrendTracker:
         tracker = DailyTrendTracker(FakeDaily([1.0, 2.0]), None, LOOKBACK, 6)
 
         assert await tracker.current("NEWUSDT", NOW_MS) is None
+
+    async def test_reports_each_new_slot_once_with_its_next_check(
+        self, daily: FakeDaily
+    ) -> None:
+        reporter = RecordingReporter()
+        tracker = DailyTrendTracker(daily, None, LOOKBACK, 6, reporter=reporter)
+
+        await tracker.current("BTCUSDT", NOW_MS)
+        await tracker.current("BTCUSDT", NOW_MS + 3_600_000)
+
+        slot_ms = NOW_MS // (6 * 3_600_000) * (6 * 3_600_000)
+        assert reporter.calls == [("BTCUSDT", "LONG", slot_ms + 6 * 3_600_000)]
+
+    async def test_failed_report_still_returns_the_trend(
+        self, daily: FakeDaily
+    ) -> None:
+        reporter = RecordingReporter(fail=True)
+        tracker = DailyTrendTracker(daily, None, LOOKBACK, 6, reporter=reporter)
+
+        assert await tracker.current("BTCUSDT", NOW_MS) is not None
 
     def test_rejects_check_hours_that_do_not_divide_a_day(
         self, daily: FakeDaily

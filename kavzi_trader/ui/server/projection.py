@@ -3,6 +3,7 @@ from collections import deque
 from kavzi_trader.ui.config import UiConfigSchema
 from kavzi_trader.ui.event_schemas import (
     UiAccountEventSchema,
+    UiBrainTrendEventSchema,
     UiCandleSchema,
     UiCandlesEventSchema,
     UiDecisionEventSchema,
@@ -35,6 +36,7 @@ class UiStateProjection:
         self._candles: dict[str, dict[int, UiCandleSchema]] = {}
         self._candle_interval: str | None = None
         self._trend: UiTrendStateEventSchema | None = None
+        self._brain_trends: dict[str, UiBrainTrendEventSchema] = {}
 
     @property
     def seq(self) -> int:
@@ -61,6 +63,8 @@ class UiStateProjection:
                 self._merge_candles(event)
             case UiTrendStateEventSchema():
                 self._trend = event
+            case UiBrainTrendEventSchema():
+                self._brain_trends[event.symbol] = event
         self._seq += 1
         return self._seq
 
@@ -76,6 +80,7 @@ class UiStateProjection:
             },
             candle_interval=self._candle_interval,
             trend=self._trend,
+            brain_trends=[self._brain_trends[s] for s in sorted(self._brain_trends)],
         )
         return UiSnapshotMessageSchema(seq=self._seq, snapshot=snapshot)
 

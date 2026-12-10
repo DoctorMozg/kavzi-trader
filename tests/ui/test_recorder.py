@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 
 from kavzi_trader.domain.analyst_decision import AnalystDecisionSchema, KeyLevelsSchema
+from kavzi_trader.domain.daily_trend import DailyTrendSchema
 from kavzi_trader.domain.execution_result import ExecutionResultSchema
 from kavzi_trader.domain.position_action import PositionActionSchema
 from kavzi_trader.domain.position_action_type import PositionActionType
@@ -36,6 +37,7 @@ from kavzi_trader.strategies.trend.vol_spike_reading_schema import (
 )
 from kavzi_trader.ui.event_schemas import (
     UiAccountEventSchema,
+    UiBrainTrendEventSchema,
     UiDecisionEventSchema,
     UiPositionClosedEventSchema,
     UiTradeEventSchema,
@@ -465,3 +467,32 @@ class TestRecordTrend:
         assert (event.side, event.status, event.confidence) == (side, "FILLED", None)
         assert event.entry_price == Decimal(65000)
         assert event.reasoning == "weight 0.0000 -> 0.0500"
+
+
+class TestRecordBrainTrend:
+    async def test_publishes_state_levels_and_next_check(
+        self,
+        recorder: UiEventRecorder,
+        publisher: CollectingUiPublisher,
+    ) -> None:
+        trend = DailyTrendSchema.model_validate(
+            {
+                "state": "SHORT",
+                "upper": Decimal("110.5"),
+                "lower": Decimal(90),
+                "mid": Decimal("100.25"),
+                "lookback": 20,
+                "check_hours": 6,
+            }
+        )
+
+        await recorder.record_brain_trend("ETHUSDT", trend, 21_600_000)
+
+        (event,) = publisher.events
+        assert isinstance(event, UiBrainTrendEventSchema)
+        assert (event.symbol, event.state, event.next_check_ms) == (
+            "ETHUSDT",
+            "SHORT",
+            21_600_000,
+        )
+        assert (event.upper, event.mid, event.lower) == (110.5, 100.25, 90.0)

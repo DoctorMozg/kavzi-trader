@@ -4,6 +4,7 @@ from decimal import Decimal
 from kavzi_trader.ui.event_schemas import (
     DecisionStage,
     UiAccountEventSchema,
+    UiBrainTrendEventSchema,
     UiCandleSchema,
     UiCandlesEventSchema,
     UiDecisionEventSchema,
@@ -15,6 +16,24 @@ from kavzi_trader.ui.event_schemas import (
     UiTrendStateEventSchema,
     UiTrendSymbolSchema,
 )
+
+
+def make_brain_trend(
+    symbol: str = "BTCUSDT", state: str = "FLAT", ts_ms: int = 1_000
+) -> UiBrainTrendEventSchema:
+    return UiBrainTrendEventSchema.model_validate(
+        {
+            "ts_ms": ts_ms,
+            "symbol": symbol,
+            "state": state,
+            "upper": 110.0,
+            "mid": 100.0,
+            "lower": 90.0,
+            "lookback": 20,
+            "check_hours": 6,
+            "next_check_ms": 21_600_000,
+        }
+    )
 
 
 def make_account(ts_ms: int = 1_000, balance: str = "1050") -> UiAccountEventSchema:

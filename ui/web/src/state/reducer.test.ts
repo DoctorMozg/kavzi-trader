@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type {
   Account,
+  BrainTrend,
   Candle,
   ClosedPosition,
   Decision,
@@ -93,6 +94,7 @@ const snapshot = (seq: number, over: Partial<SnapshotMessage["snapshot"]> = {}):
     decisions: [],
     trades: [],
     trend: null,
+    brain_trends: [],
     ...over,
   },
 });
@@ -189,6 +191,28 @@ describe("events", () => {
     const restored = applyMessage(s, snapshot(20, { trend: trendState(99) }));
     expect(restored.trend?.symbols[0]?.close).toBe(99);
     expect(applyMessage(s, snapshot(21)).trend).toBeNull();
+  });
+
+  it("keeps the latest brain trend per coin and restores them from a snapshot", () => {
+    const brain = (symbol: string, state: BrainTrend["state"]): BrainTrend => ({
+      type: "brain_trend",
+      ts_ms: 0,
+      symbol,
+      state,
+      upper: 110,
+      mid: 100,
+      lower: 90,
+      lookback: 20,
+      check_hours: 6,
+      next_check_ms: 0,
+    });
+    let s = applyMessage(seeded(), ev(11, brain("BTCUSDT", "FLAT")));
+    s = applyMessage(s, ev(12, brain("ETHUSDT", "LONG")));
+    s = applyMessage(s, ev(13, brain("BTCUSDT", "SHORT")));
+    expect(s.brainTrends.BTCUSDT?.state).toBe("SHORT");
+    expect(s.brainTrends.ETHUSDT?.state).toBe("LONG");
+    const restored = applyMessage(s, snapshot(20, { brain_trends: [brain("SOLUSDT", "LONG")] }));
+    expect(Object.keys(restored.brainTrends)).toEqual(["SOLUSDT"]);
   });
 
   it("replaces the previous account instead of merging", () => {

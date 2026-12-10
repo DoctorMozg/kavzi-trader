@@ -27,6 +27,17 @@ export type SessionStartedAtMs = number;
 export type TsMs = number;
 export type Type = "account";
 export type UnrealizedPnlUsdt1 = string;
+export type CheckHours = number;
+export type Lookback = number;
+export type Lower = number;
+export type Mid = number;
+export type NextCheckMs = number;
+export type State = "LONG" | "FLAT" | "SHORT";
+export type Symbol1 = string;
+export type TsMs1 = number;
+export type Type1 = "brain_trend";
+export type Upper = number;
+export type BrainTrends = UiBrainTrendEventSchema[];
 export type CandleInterval = string | null;
 export type Close = string;
 export type High = string;
@@ -44,10 +55,10 @@ export type PnlUsdt = string;
 export type Quantity1 = string;
 export type Side1 = "LONG" | "SHORT";
 export type StopLoss1 = string;
-export type Symbol1 = string;
+export type Symbol2 = string;
 export type TakeProfit1 = string | null;
-export type TsMs1 = number;
-export type Type1 = "position_closed";
+export type TsMs2 = number;
+export type Type2 = "position_closed";
 export type ClosedPositions = UiPositionClosedEventSchema[];
 export type Detail = string;
 export type Kind = "gate" | "criterion";
@@ -63,9 +74,9 @@ export type LatencyMs = number | null;
 export type Reasoning = string | null;
 export type Stage = "scout" | "analyst" | "trader" | "filter" | "position" | "trend" | "gate" | "execution";
 export type Summary = string;
-export type Symbol2 = string;
-export type TsMs2 = number;
-export type Type2 = "decision";
+export type Symbol3 = string;
+export type TsMs3 = number;
+export type Type3 = "decision";
 export type Verdict = string;
 export type Decisions = UiDecisionEventSchema[];
 export type Confidence1 = number | null;
@@ -76,18 +87,18 @@ export type Reasoning1 = string;
 export type Side2 = "LONG" | "SHORT" | "CLOSE";
 export type Status = string;
 export type StopLoss2 = string | null;
-export type Symbol3 = string;
+export type Symbol4 = string;
 export type TakeProfit2 = string | null;
-export type TsMs3 = number;
-export type Type3 = "trade";
+export type TsMs4 = number;
+export type Type4 = "trade";
 export type Trades = UiTradeEventSchema[];
 export type AnnualVolTarget = number;
 export type BufferBand = number;
-export type CheckHours = 6 | 24;
+export type CheckHours1 = 6 | 24;
 export type Day = string;
 export type DisasterStopPct = number;
 export type ExitRule = "low" | "mid";
-export type Lookback = number;
+export type Lookback1 = number;
 export type MaxLeverage = number;
 export type NextRebalanceMs = number;
 export type AnnualVol = number | null;
@@ -95,9 +106,9 @@ export type Close1 = number;
 export type Close2 = number;
 export type DayMs = number;
 export type Exit = number | null;
-export type Lower = number | null;
+export type Lower1 = number | null;
 export type Signal = number;
-export type Upper = number | null;
+export type Upper1 = number | null;
 export type Days = UiTrendDaySchema[];
 export type EntryLevel = number;
 export type ExitLevel = number;
@@ -110,45 +121,47 @@ export type Signal1 = number;
 export type HourMs1 = number;
 export type Rv1 = number;
 export type Threshold1 = number | null;
-export type Symbol4 = string;
+export type Symbol5 = string;
 export type TargetWeight1 = number;
 export type Symbols = UiTrendSymbolSchema[];
-export type TsMs4 = number;
-export type Type4 = "trend_state";
+export type TsMs5 = number;
+export type Type5 = "trend_state";
 export type HistoryHours = number;
 export type MinHistoryHours = number;
 export type Quantile = number;
 export type Scale = number;
 export type VolWindow = number;
-export type Type5 = "snapshot";
+export type Type6 = "snapshot";
 export type UiEvent =
   | UiAccountEventSchema
   | UiDecisionEventSchema
   | UiTradeEventSchema
   | UiPositionClosedEventSchema
   | UiCandlesEventSchema
-  | UiTrendStateEventSchema;
+  | UiTrendStateEventSchema
+  | UiBrainTrendEventSchema;
 /**
  * @minItems 1
  */
 export type Candles1 = [UiCandleSchema, ...UiCandleSchema[]];
 export type Interval = string;
-export type Symbol5 = string;
-export type TsMs5 = number;
-export type Type6 = "candles";
+export type Symbol6 = string;
+export type TsMs6 = number;
+export type Type7 = "candles";
 export type Seq1 = number;
-export type Type7 = "event";
+export type Type8 = "event";
 
 export interface UiSnapshotMessageSchema {
   seq: Seq;
   snapshot: UiSnapshotSchema;
-  type: Type5;
+  type: Type6;
 }
 /**
  * Full dashboard state; lists are oldest-first and bounded by UiConfigSchema.
  */
 export interface UiSnapshotSchema {
   account: UiAccountEventSchema | null;
+  brain_trends: BrainTrends;
   candle_interval: CandleInterval;
   candles: Candles;
   closed_positions: ClosedPositions;
@@ -187,6 +200,21 @@ export interface UiOpenPositionSchema {
 export interface Prices {
   [k: string]: string;
 }
+/**
+ * Daily Donchian state the LLM pipeline scores, one coin per event.
+ */
+export interface UiBrainTrendEventSchema {
+  check_hours: CheckHours;
+  lookback: Lookback;
+  lower: Lower;
+  mid: Mid;
+  next_check_ms: NextCheckMs;
+  state: State;
+  symbol: Symbol1;
+  ts_ms: TsMs1;
+  type: Type1;
+  upper: Upper;
+}
 export interface Candles {
   [k: string]: UiCandleSchema[];
 }
@@ -209,10 +237,10 @@ export interface UiPositionClosedEventSchema {
   quantity: Quantity1;
   side: Side1;
   stop_loss: StopLoss1;
-  symbol: Symbol1;
+  symbol: Symbol2;
   take_profit: TakeProfit1;
-  ts_ms: TsMs1;
-  type: Type1;
+  ts_ms: TsMs2;
+  type: Type2;
 }
 /**
  * One step of the Scout -> Analyst -> Trader pipeline or a position action.
@@ -226,9 +254,9 @@ export interface UiDecisionEventSchema {
   reasoning: Reasoning;
   stage: Stage;
   summary: Summary;
-  symbol: Symbol2;
-  ts_ms: TsMs2;
-  type: Type2;
+  symbol: Symbol3;
+  ts_ms: TsMs3;
+  type: Type3;
   verdict: Verdict;
 }
 /**
@@ -256,10 +284,10 @@ export interface UiTradeEventSchema {
   side: Side2;
   status: Status;
   stop_loss: StopLoss2;
-  symbol: Symbol3;
+  symbol: Symbol4;
   take_profit: TakeProfit2;
-  ts_ms: TsMs3;
-  type: Type3;
+  ts_ms: TsMs4;
+  type: Type4;
 }
 /**
  * The trend rule's full per-symbol state; each one replaces the last.
@@ -267,16 +295,16 @@ export interface UiTradeEventSchema {
 export interface UiTrendStateEventSchema {
   annual_vol_target: AnnualVolTarget;
   buffer_band: BufferBand;
-  check_hours: CheckHours;
+  check_hours: CheckHours1;
   day: Day;
   disaster_stop_pct: DisasterStopPct;
   exit_rule: ExitRule;
-  lookback: Lookback;
+  lookback: Lookback1;
   max_leverage: MaxLeverage;
   next_rebalance_ms: NextRebalanceMs;
   symbols: Symbols;
-  ts_ms: TsMs4;
-  type: Type4;
+  ts_ms: TsMs5;
+  type: Type5;
   vol_spike: UiVolSpikeRuleSchema | null;
   vol_window: VolWindow;
 }
@@ -290,16 +318,16 @@ export interface UiTrendSymbolSchema {
   held_weight: HeldWeight;
   signal: Signal1;
   spike: UiVolSpikeReadingSchema | null;
-  symbol: Symbol4;
+  symbol: Symbol5;
   target_weight: TargetWeight1;
 }
 export interface UiTrendDaySchema {
   close: Close2;
   day_ms: DayMs;
   exit: Exit;
-  lower: Lower;
+  lower: Lower1;
   signal: Signal;
-  upper: Upper;
+  upper: Upper1;
 }
 export interface UiTrendHalvingSchema {
   hour_ms: HourMs;
@@ -324,7 +352,7 @@ export interface UiVolSpikeRuleSchema {
 export interface UiEventMessageSchema {
   event: UiEvent;
   seq: Seq1;
-  type: Type7;
+  type: Type8;
 }
 /**
  * Closed candles for one symbol: a startup backfill batch or a single close.
@@ -332,7 +360,7 @@ export interface UiEventMessageSchema {
 export interface UiCandlesEventSchema {
   candles: Candles1;
   interval: Interval;
-  symbol: Symbol5;
-  ts_ms: TsMs5;
-  type: Type6;
+  symbol: Symbol6;
+  ts_ms: TsMs6;
+  type: Type7;
 }
