@@ -84,7 +84,8 @@ class TestTrendEntryGate:
         review = await _gate(model, config).review("SOLUSDT", AS_OF)
 
         assert review.decision == "VETO"
-        assert [s.verdict for s in review.samples] == ["VETO", "KEEP", "VETO"]
+        # Samples run concurrently, so which call gets which scripted reply varies.
+        assert sorted(s.verdict for s in review.samples) == ["KEEP", "VETO", "VETO"]
 
     async def test_one_veto_of_three_keeps(self, config: TrendGateConfigSchema) -> None:
         review = await _gate(ScriptedModel(VETO, KEEP, KEEP), config).review(
