@@ -21,6 +21,7 @@ from kavzi_trader.brain.confluence_thresholds import (
     effective_regime_gate,
 )
 from kavzi_trader.brain.schemas.dependencies import AnalystDependenciesSchema
+from kavzi_trader.domain.algorithm_confluence import ALGO_SIGNAL_COUNT
 from kavzi_trader.domain.analyst_decision import AnalystDecisionSchema, KeyLevelsSchema
 from kavzi_trader.domain.volatility_regime import VolatilityRegime
 from kavzi_trader.indicators.htf import HtfTrendSchema
@@ -378,10 +379,11 @@ class AnalystPipeline:
         if regime_gate >= base_gate:
             return
         logger.info(
-            "Confluence gates scaled for %s: %d/8 signals available,"
+            "Confluence gates scaled for %s: %d/%d signals available,"
             " regime gate %d -> %d, min algo %d",
             symbol,
             available,
+            ALGO_SIGNAL_COUNT,
             base_gate,
             regime_gate,
             min_algo,

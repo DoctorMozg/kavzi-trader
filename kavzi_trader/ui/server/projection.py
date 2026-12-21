@@ -3,6 +3,7 @@ from collections import deque
 from kavzi_trader.ui.config import UiConfigSchema
 from kavzi_trader.ui.event_schemas import (
     UiAccountEventSchema,
+    UiBrainTrendEventSchema,
     UiCandleSchema,
     UiCandlesEventSchema,
     UiDecisionEventSchema,
@@ -12,6 +13,8 @@ from kavzi_trader.ui.event_schemas import (
     UiTrendStateEventSchema,
 )
 from kavzi_trader.ui.message_schemas import UiSnapshotMessageSchema, UiSnapshotSchema
+
+PIPELINE_STAGES = frozenset({"scout", "analyst", "trader"})
 
 
 class UiStateProjection:
@@ -24,6 +27,8 @@ class UiStateProjection:
         self._decisions: deque[UiDecisionEventSchema] = deque(
             maxlen=config.max_decisions,
         )
+        self._max_stage_history = config.max_stage_history
+        self._stage_history: dict[str, deque[UiDecisionEventSchema]] = {}
         self._trades: deque[UiTradeEventSchema] = deque(maxlen=config.max_trades)
         self._closed: deque[UiPositionClosedEventSchema] = deque(
             maxlen=config.max_closed_positions,
@@ -31,6 +36,7 @@ class UiStateProjection:
         self._candles: dict[str, dict[int, UiCandleSchema]] = {}
         self._candle_interval: str | None = None
         self._trend: UiTrendStateEventSchema | None = None
+        self._brain_trends: dict[str, UiBrainTrendEventSchema] = {}
 
     @property
     def seq(self) -> int:
@@ -41,6 +47,12 @@ class UiStateProjection:
         match event:
             case UiAccountEventSchema():
                 self._account = event
+            case UiDecisionEventSchema() if event.stage in PIPELINE_STAGES:
+                key = f"{event.symbol}/{event.stage}"
+                history = self._stage_history.setdefault(
+                    key, deque(maxlen=self._max_stage_history)
+                )
+                history.append(event)
             case UiDecisionEventSchema():
                 self._decisions.append(event)
             case UiTradeEventSchema():
@@ -51,13 +63,15 @@ class UiStateProjection:
                 self._merge_candles(event)
             case UiTrendStateEventSchema():
                 self._trend = event
+            case UiBrainTrendEventSchema():
+                self._brain_trends[event.symbol] = event
         self._seq += 1
         return self._seq
 
     def snapshot_message(self) -> UiSnapshotMessageSchema:
         snapshot = UiSnapshotSchema(
             account=self._account,
-            decisions=list(self._decisions),
+            decisions=self._all_decisions(),
             trades=list(self._trades),
             closed_positions=list(self._closed),
             candles={
@@ -66,8 +80,16 @@ class UiStateProjection:
             },
             candle_interval=self._candle_interval,
             trend=self._trend,
+            brain_trends=[self._brain_trends[s] for s in sorted(self._brain_trends)],
         )
         return UiSnapshotMessageSchema(seq=self._seq, snapshot=snapshot)
+
+    def _all_decisions(self) -> list[UiDecisionEventSchema]:
+        """Both histories merged oldest-first; sort is stable for equal times."""
+        merged = list(self._decisions)
+        for history in self._stage_history.values():
+            merged.extend(history)
+        return sorted(merged, key=lambda d: d.ts_ms)
 
     def _merge_candles(self, event: UiCandlesEventSchema) -> None:
         # Keyed by open time so a backfill overlapping live closes stays deduped.

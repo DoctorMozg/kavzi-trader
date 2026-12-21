@@ -1,0 +1,108 @@
+<!doctype html>
+<!--
+  Scout: ten candles fall onto the rule funnel; nine bounce off as skips, one passes to the Analyst LLM,
+  where tokens start to cost money. Duration 12 s.
+-->
+<html lang="en"><head><meta charset="utf-8"><title>Scout funnel</title>
+<link rel="stylesheet" href="kit/fonts.css"><link rel="stylesheet" href="kit/tokens.css"><link rel="stylesheet" href="gifs.css">
+<style>
+  .count { position: absolute; right: 32px; top: 32px; font: 500 13px/18px var(--font-code); color: var(--ink-soft); text-align: right; }
+  .count b { color: var(--ink); font-weight: 500; }
+  .funnel { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
+  .rib { stroke: var(--rule-strong); stroke-width: 1; }
+</style>
+</head><body>
+<div class="stage">
+  <h1 class="title" id="title">Scout</h1>
+  <p class="sub" id="sub">Rules only. No LLM, under 1 ms.</p>
+  <div class="count" id="count"></div>
+  <span class="note" id="n-candles" style="left:32px;top:118px">15m candles (illustrative)</span>
+  <svg viewBox="0 0 800 450">
+    <path class="wire" id="belt" d="M0 168 H330" style="stroke-dasharray:4 6"/>
+    <path class="wire" id="out" d="M400 292 V340 H560"/>
+    <path class="funnel" id="funnel" d="M296 190 H504 L415 262 V292 H385 V262 Z"/>
+    <path class="rib" id="ribs" d="M330 190 L389 262 M365 190 L394 262 M400 190 V262 M435 190 L406 262 M470 190 L411 262"/>
+    <g id="front"></g>
+  </svg>
+  <div class="box" id="analyst" style="left:560px;top:320px;width:150px;height:40px">Analyst LLM</div>
+  <span class="pin signal" id="p-tokens" style="left:560px;top:298px">Tokens spent here</span>
+  <span class="pin idle" id="p-skip-l" style="left:226px;top:176px">Skip</span>
+  <span class="pin idle" id="p-skip-r" style="left:520px;top:176px">Skip</span>
+  <div class="caption" id="caption"><b>About 90% of candles are dropped before any token is spent</b></div>
+</div>
+<script src="/__ffkit/ffkit-page.js"></script>
+<script src="stage.js"></script>
+<script src="scene.js"></script>
+<script>
+const N = 10, PASS = 6, SPAWN = 0.6, GAP = 0.75, BELT = 1.6, DROP = 0.35, OUT = 0.6, ROUTE = 0.9;
+// Deterministic candle shapes: [up, body height, wick above, wick below].
+const SHAPES = [[1, 22, 6, 5], [0, 16, 4, 8], [1, 28, 5, 4], [1, 12, 7, 6], [0, 24, 3, 7],
+  [0, 14, 6, 4], [1, 30, 6, 6], [1, 18, 4, 9], [0, 20, 7, 3], [1, 16, 5, 5]];
+const STRUCT = ["title", "sub", "n-candles", "belt", "out", "funnel", "ribs", "analyst", "count"];
+const startOf = (i) => SPAWN + GAP * i;
+Stage.start({
+  defaults: { duration: 12 },
+  setup() {
+    Scene.fit();
+    const ns = "http://www.w3.org/2000/svg";
+    const candles = SHAPES.map(([up, h, hi, lo], i) => {
+      const g = document.createElementNS(ns, "g");
+      const wick = document.createElementNS(ns, "line");
+      wick.setAttribute("x1", 0); wick.setAttribute("x2", 0);
+      wick.setAttribute("y1", -h / 2 - hi); wick.setAttribute("y2", h / 2 + lo);
+      wick.setAttribute("stroke", "var(--ink)"); wick.setAttribute("stroke-width", 1.5);
+      const body = document.createElementNS(ns, "rect");
+      Object.entries({ x: -5, y: -h / 2, width: 10, height: h, rx: 1 }).forEach(([k, v]) => body.setAttribute(k, v));
+      body.setAttribute("fill", up ? "var(--surface)" : "var(--ink)");
+      body.setAttribute("stroke", "var(--ink)"); body.setAttribute("stroke-width", 1.5);
+      g.append(wick, body);
+      // In front of the funnel, so skips read as bouncing off it and the pass reads inside the spout.
+      Scene.$("front").append(g);
+      return { g, body, up };
+    });
+    return { candles };
+  },
+  render(t, p, f, s) {
+    const { seg, EASE } = Stage;
+    const { $, along, show } = Scene;
+    STRUCT.forEach((id) => show($(id), seg(t, 0, 0.42)));
+    let skipped = 0, passed = 0, skipL = 0, skipR = 0;
+    s.candles.forEach((c, i) => {
+      const t0 = startOf(i);
+      const belt = seg(t, t0, BELT, EASE.linear);
+      const drop = seg(t, t0 + BELT, DROP, EASE.press);
+      let x = -20 + 420 * belt, y = 168 + 54 * drop, rot = 0, alpha = t >= t0 ? 1 : 0;
+      if (i === PASS) {
+        const k = seg(t, t0 + BELT + DROP, ROUTE, EASE.track);
+        if (k > 0) { const pt = along($("out"), k); x = pt.x; y = pt.y; }
+        if (y > 230) { c.body.setAttribute("fill", "var(--signal)"); c.body.setAttribute("stroke", "var(--signal-text)"); }
+        else { c.body.setAttribute("fill", c.up ? "var(--surface)" : "var(--ink)"); c.body.setAttribute("stroke", "var(--ink)"); }
+        if (k >= 1) passed = 1;
+        alpha *= 1 - seg(t, t0 + BELT + DROP + ROUTE, 0.18);
+      } else {
+        // A skip bounces off the rim and falls away from the funnel, alternating sides.
+        const dir = i % 2 ? 1 : -1;
+        const k = seg(t, t0 + BELT + DROP, OUT, EASE.linear);
+        x += dir * 150 * k;
+        y += -70 * k + 200 * k * k;
+        rot = dir * 70 * k;
+        alpha *= 1 - seg(t, t0 + BELT + DROP + OUT * 0.35, OUT * 0.5);
+        if (k > 0) {
+          skipped += 1;
+          const flash = 1 - seg(t, t0 + BELT + DROP + 0.5, 0.3);
+          if (dir < 0) skipL = Math.max(skipL, flash); else skipR = Math.max(skipR, flash);
+        }
+      }
+      c.g.setAttribute("transform", `translate(${x} ${y}) rotate(${rot})`);
+      c.g.style.opacity = alpha;
+    });
+    show($("p-skip-l"), skipL);
+    show($("p-skip-r"), skipR);
+    show($("p-tokens"), passed);
+    $("analyst").classList.toggle("on", passed === 1);
+    $("count").innerHTML = `skipped <b>${skipped}</b> · passed <b>${passed}</b>`;
+    show($("caption"), seg(t, 9.6, 0.42));
+  },
+});
+</script>
+</body></html>

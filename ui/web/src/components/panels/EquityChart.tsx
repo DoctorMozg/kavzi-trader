@@ -1,12 +1,12 @@
 import {
-  AreaSeries,
   createChart,
+  LineSeries,
   type IChartApi,
   type ISeriesApi,
 } from "lightweight-charts";
 import { useEffect, useRef } from "react";
 import { EmptyState } from "@/components/ui/panel";
-import { CHART_COLORS, chartOptions, toChartTime } from "@/lib/chartTheme";
+import { chartOptions, readChartPalette, toChartTime, useChartPalette } from "@/lib/chartTheme";
 import { equityCurve } from "@/lib/equity";
 import { useStore } from "@/state/store";
 
@@ -15,20 +15,16 @@ export function EquityChart() {
   const startMs = useStore((s) => s.data.account?.session_started_at_ms ?? null);
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
-  const seriesRef = useRef<ISeriesApi<"Area"> | null>(null);
+  const seriesRef = useRef<ISeriesApi<"Line"> | null>(null);
+  const palette = useChartPalette();
 
   useEffect(() => {
-    const chart = createChart(containerRef.current!, chartOptions);
+    const chart = createChart(containerRef.current!, chartOptions(readChartPalette()));
     chartRef.current = chart;
     // The tab mounts this chart at zero width, so refit once real size arrives.
     const observer = new ResizeObserver(() => chart.timeScale().fitContent());
     observer.observe(containerRef.current!);
-    seriesRef.current = chart.addSeries(AreaSeries, {
-      lineColor: CHART_COLORS.accent,
-      topColor: "rgba(91, 141, 239, 0.3)",
-      bottomColor: "rgba(91, 141, 239, 0)",
-      lineWidth: 2,
-    });
+    seriesRef.current = chart.addSeries(LineSeries, { lineWidth: 2 });
     return () => {
       observer.disconnect();
       chart.remove();
@@ -36,6 +32,11 @@ export function EquityChart() {
       seriesRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    chartRef.current?.applyOptions(chartOptions(palette));
+    seriesRef.current?.applyOptions({ color: palette.ink });
+  }, [palette]);
 
   useEffect(() => {
     const points = equityCurve(closed, startMs);

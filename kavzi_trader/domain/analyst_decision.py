@@ -41,13 +41,13 @@ class AnalystDecisionSchema(BaseModel):
     signals to decide if the setup is worth a final trading decision.
 
     ``setup_valid`` is the LLM's own boolean judgment. ``confluence_score``
-    is a parallel integer signal (0-11). The Analyst pipeline gates it with a
+    is a parallel integer signal (0-12). The Analyst pipeline gates it with a
     signal-scaled regime threshold; see ``effective_regime_gate``.
     """
 
     setup_valid: Annotated[bool, Field(...)]
     direction: Annotated[Literal["LONG", "SHORT", "NEUTRAL"], Field(...)]
-    confluence_score: Annotated[int, Field(..., ge=0, le=11)]
+    confluence_score: Annotated[int, Field(..., ge=0, le=12)]
     key_levels: Annotated[KeyLevelsSchema, Field(...)]
     reasoning: Annotated[
         str, Field(..., min_length=60, max_length=ANALYST_REASONING_MAX_CHARS)

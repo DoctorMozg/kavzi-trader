@@ -19,6 +19,7 @@ from kavzi_trader.brain.schemas.dependencies import (
     TradingDependenciesSchema,
 )
 from kavzi_trader.commons.trading_constants import MAX_TP_ATR
+from kavzi_trader.domain.daily_trend import DailyTrendSchema
 from kavzi_trader.domain.risk_config import RiskConfigSchema
 from kavzi_trader.domain.symbol_tier import SymbolTier, SymbolTierConfigSchema
 from kavzi_trader.domain.volatility_regime import VolatilityRegime
@@ -197,8 +198,8 @@ def test_analyst_prompt_scales_to_available_signals(
     dual = analyst_deps.algorithm_confluence
     no_flow = dual.model_copy(
         update={
-            "long": dual.long.model_copy(update={"available_signals": 5}),
-            "short": dual.short.model_copy(update={"available_signals": 5}),
+            "long": dual.long.model_copy(update={"available_signals": 6}),
+            "short": dual.short.model_copy(update={"available_signals": 6}),
         }
     )
     deps = analyst_deps.model_copy(
@@ -211,9 +212,9 @@ def test_analyst_prompt_scales_to_available_signals(
     )
 
     assert "Confluence gate for this regime: 5 " in prompt
-    assert f"LONG base score: {dual.long.score}/5." in prompt
-    assert "order-flow signals" in prompt
-    assert "Max achievable is 5 (algo base) + 3 (discretionary) = 8" in prompt
+    assert f"LONG base score: {dual.long.score}/6." in prompt
+    assert "FUND/OI/DIV need order flow" in prompt
+    assert "Max achievable is 6 (algo base) + 3 (discretionary) = 9" in prompt
 
 
 def test_analyst_system_prompt_mentions_gate_scaling(
@@ -228,8 +229,8 @@ def test_analyst_system_prompt_mentions_gate_scaling(
 @pytest.mark.parametrize(
     ("available", "expected_line"),
     [
-        (8, "Analyst confluence >= 7 | algorithm confluence >= 7/8"),
-        (5, "Analyst confluence >= 6 | algorithm confluence >= 4/5"),
+        (9, "Analyst confluence >= 7 | algorithm confluence >= 8/9"),
+        (6, "Analyst confluence >= 6 | algorithm confluence >= 5/6"),
     ],
 )
 def test_trader_prompt_high_confluence_thresholds_scale_with_signals(
@@ -266,3 +267,63 @@ def test_trader_system_prompt_has_no_fixed_high_confluence_numbers(
 
     assert "7/8" not in rendered
     assert "confluence >= 7" not in rendered
+
+
+class TestDailyTrendInPrompts:
+    TREND = DailyTrendSchema.model_validate(
+        {
+            "state": "LONG",
+            "upper": Decimal(110),
+            "lower": Decimal(90),
+            "mid": Decimal(100),
+            "lookback": 20,
+            "check_hours": 6,
+        }
+    )
+
+    def test_both_prompts_show_state_levels_and_distances(
+        self,
+        prompt_loader: PromptLoader,
+        make_deps: Callable[
+            [VolatilityRegime],
+            tuple[AnalystDependenciesSchema, TradingDependenciesSchema],
+        ],
+    ) -> None:
+        analyst_deps, trader_deps = make_deps(VolatilityRegime.NORMAL)
+        builder = ContextBuilder()
+
+        analyst = prompt_loader.render_user_prompt(
+            "analyze_setup",
+            builder.build_analyst_context(
+                analyst_deps.model_copy(update={"daily_trend": self.TREND})
+            ),
+        )
+        trader = prompt_loader.render_user_prompt(
+            "make_decision",
+            builder.build_trader_context(
+                trader_deps.model_copy(update={"daily_trend": self.TREND})
+            ),
+        )
+
+        price = analyst_deps.current_price
+        mid_pct = f"{(Decimal(100) - price) / price * 100:+.2f}%"
+        for prompt in (analyst, trader):
+            assert "DAILY TREND: LONG (20-day Donchian, checked every 6h)" in prompt
+            assert f"mid 100 ({mid_pct})" in prompt
+            assert "below mid goes FLAT" in prompt
+
+    def test_missing_trend_is_reported_unavailable(
+        self,
+        prompt_loader: PromptLoader,
+        make_deps: Callable[
+            [VolatilityRegime],
+            tuple[AnalystDependenciesSchema, TradingDependenciesSchema],
+        ],
+    ) -> None:
+        analyst_deps, _ = make_deps(VolatilityRegime.NORMAL)
+
+        prompt = prompt_loader.render_user_prompt(
+            "analyze_setup", ContextBuilder().build_analyst_context(analyst_deps)
+        )
+
+        assert "DAILY TREND: unavailable" in prompt

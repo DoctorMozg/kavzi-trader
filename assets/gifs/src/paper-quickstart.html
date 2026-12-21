@@ -1,0 +1,90 @@
+<!doctype html>
+<!--
+  Paper quickstart: a terminal types the config check, paper trading and dashboard commands; tags mark
+  paper mode and the dashboard address, and a note says this is a research project. Duration 11 s.
+-->
+<html lang="en"><head><meta charset="utf-8"><title>Paper quickstart</title>
+<link rel="stylesheet" href="kit/fonts.css"><link rel="stylesheet" href="kit/tokens.css"><link rel="stylesheet" href="gifs.css">
+<style>
+  .term { position: absolute; left: 40px; top: 56px; width: 720px; height: 276px; background: var(--bg); color: var(--ink);
+    border-radius: 3px; border-inline-start: 3px solid var(--signal); overflow: hidden; }
+  .bar { display: flex; align-items: center; justify-content: space-between; block-size: 32px; padding: 0 16px;
+    border-block-end: 1px solid var(--rule); font: 600 11px/14px var(--font-display); letter-spacing: 0.08em;
+    text-transform: uppercase; font-variation-settings: "wdth" 88; color: var(--ink-dim); }
+  .lines { padding: 16px 20px; font: 400 14px/22px var(--font-code); white-space: pre; }
+  .line { position: relative; block-size: 22px; }
+  .c { color: var(--ink-dim); }
+  .p { color: var(--read); }
+  .cmd { color: var(--ink); font-weight: 500; }
+  .cursor { display: inline-block; inline-size: 8px; block-size: 16px; vertical-align: -3px; background: var(--ink); }
+  .tag { position: absolute; right: 0; top: 1px; padding: 0 8px; block-size: 20px; border: 1px solid var(--read);
+    color: var(--read-text); border-radius: 2px; font: 600 11px/18px var(--font-display); letter-spacing: 0.08em;
+    text-transform: uppercase; font-variation-settings: "wdth" 88; }
+  .warn { position: absolute; left: 40px; top: 356px; display: flex; align-items: center; gap: 10px;
+    font: 600 15px/20px var(--font-display); }
+  .warn::before { content: ""; inline-size: 8px; block-size: 8px; background: var(--warn); }
+</style>
+</head><body>
+<div class="stage">
+  <div class="term" id="term" data-theme="enamel">
+    <div class="bar"><span>kavzitrader</span><span>zsh</span></div>
+    <div class="lines" id="lines"></div>
+  </div>
+  <div class="warn" id="warn">A research project. Not financial advice.</div>
+</div>
+<script src="/__ffkit/ffkit-page.js"></script>
+<script src="stage.js"></script>
+<script src="scene.js"></script>
+<script>
+// [kind, text, tag]: comments type fast, commands at a typing pace, blanks take a short pause.
+const SCRIPT = [
+  ["c", "# Check the config in paper mode"],
+  ["cmd", "uv run kavzitrader config --validate --paper"],
+  ["gap", ""],
+  ["c", "# Paper trading: simulated orders, live market data"],
+  ["cmd", "uv run kavzitrader trade start --paper --paper-balance 1000", "Paper"],
+  ["gap", ""],
+  ["c", "# Serve the dashboard"],
+  ["cmd", "uv run kavzitrader ui serve", "127.0.0.1:8780"],
+  ["gap", ""],
+  ["prompt", ""],
+];
+const RATE = { c: 60, cmd: 26 };
+const PAUSE = { c: 0.18, cmd: 0.5, gap: 0.3, prompt: 0 };
+Stage.start({
+  defaults: { duration: 11 },
+  setup() {
+    Scene.fit();
+    let at = 0.5;
+    const rows = SCRIPT.map(([kind, text, tag]) => {
+      const el = document.createElement("div");
+      el.className = "line";
+      Scene.$("lines").append(el);
+      const row = { kind, text, tag, el, start: at, end: at + (RATE[kind] ? text.length / RATE[kind] : 0) };
+      at = row.end + PAUSE[kind];
+      return row;
+    });
+    return { rows };
+  },
+  render(t, p, f, s) {
+    const { seg } = Stage;
+    const { $, show } = Scene;
+    show($("term"), seg(t, 0, 0.42));
+    const blink = Math.floor(t / 0.42) % 2 === 0;
+    let cursorShown = false;
+    s.rows.forEach((r) => {
+      const typed = t < r.start ? 0 : Math.min(r.text.length, Math.floor((t - r.start) * (RATE[r.kind] || 1e9)));
+      const done = t >= r.end;
+      const active = !cursorShown && t >= r.start && (!done || r.kind === "prompt");
+      const prompt = r.kind === "cmd" || r.kind === "prompt" ? '<span class="p">$ </span>' : "";
+      const body = r.text.slice(0, typed).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+      const cursor = active && (blink || !done) ? '<span class="cursor"></span>' : "";
+      const tag = r.tag && t >= r.end + 0.3 ? `<span class="tag">${r.tag}</span>` : "";
+      r.el.innerHTML = t >= r.start ? `${prompt}<span class="${r.kind === "c" ? "c" : "cmd"}">${body}</span>${cursor}${tag}` : "";
+      if (active) cursorShown = true;
+    });
+    show($("warn"), seg(t, s.rows.at(-1).start + 0.4, 0.42));
+  },
+});
+</script>
+</body></html>

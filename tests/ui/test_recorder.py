@@ -4,10 +4,14 @@ from decimal import Decimal
 import pytest
 
 from kavzi_trader.domain.analyst_decision import AnalystDecisionSchema, KeyLevelsSchema
+from kavzi_trader.domain.daily_trend import DailyTrendSchema
 from kavzi_trader.domain.execution_result import ExecutionResultSchema
 from kavzi_trader.domain.position_action import PositionActionSchema
 from kavzi_trader.domain.position_action_type import PositionActionType
+from kavzi_trader.domain.scout_check import ScoutCheckSchema
 from kavzi_trader.domain.scout_decision import ScoutDecisionSchema
+from kavzi_trader.domain.scout_inspection import ScoutInspectionSchema
+from kavzi_trader.domain.scout_reading import ScoutReadingSchema
 from kavzi_trader.domain.state_schemas import (
     AccountStateSchema,
     PositionManagementConfigSchema,
@@ -33,6 +37,7 @@ from kavzi_trader.strategies.trend.vol_spike_reading_schema import (
 )
 from kavzi_trader.ui.event_schemas import (
     UiAccountEventSchema,
+    UiBrainTrendEventSchema,
     UiDecisionEventSchema,
     UiPositionClosedEventSchema,
     UiTradeEventSchema,
@@ -133,6 +138,78 @@ class TestRecordPipeline:
         assert decisions[1].verdict == "INVALID"
         assert decisions[2].confidence == pytest.approx(0.42)
         assert [d.latency_ms for d in decisions] == [None, None, 4200]
+
+    async def test_a_repeated_scout_result_is_published_once(
+        self,
+        recorder: UiEventRecorder,
+        publisher: CollectingUiPublisher,
+    ) -> None:
+        scout = ScoutDecisionSchema(verdict="SKIP", reason="Flat range")
+
+        await recorder.record_pipeline("BTCUSDT", scout, None, None, latency_ms=1)
+        await recorder.record_pipeline("BTCUSDT", scout, None, None, latency_ms=1)
+        await recorder.record_pipeline("ETHUSDT", scout, None, None, latency_ms=1)
+
+        assert [e.symbol for e in publisher.decisions()] == ["BTCUSDT", "ETHUSDT"]
+
+    async def test_scout_readings_and_checks_reach_the_event(
+        self,
+        recorder: UiEventRecorder,
+        publisher: CollectingUiPublisher,
+    ) -> None:
+        scout = ScoutDecisionSchema(
+            verdict="SKIP",
+            reason="No pattern detected",
+            inspection=ScoutInspectionSchema(
+                readings=[ScoutReadingSchema(name="RSI 14", value="42.0")],
+                gates=[ScoutCheckSchema(name="Volume floor", passed=True, detail="ok")],
+                criteria=[
+                    ScoutCheckSchema(name="REVERSAL", passed=False, detail="needs X")
+                ],
+            ),
+        )
+
+        await recorder.record_pipeline("BTCUSDT", scout, None, None, latency_ms=1)
+
+        event = publisher.events[0]
+        assert isinstance(event, UiDecisionEventSchema)
+        assert [(f.label, f.value) for f in event.facts] == [("RSI 14", "42.0")]
+        assert [(c.name, c.kind, c.passed) for c in event.checks] == [
+            ("Volume floor", "gate", True),
+            ("REVERSAL", "criterion", False),
+        ]
+
+    async def test_trader_facts_name_its_entry_stop_and_target(
+        self,
+        recorder: UiEventRecorder,
+        publisher: CollectingUiPublisher,
+    ) -> None:
+        scout = ScoutDecisionSchema(verdict="INTERESTING", reason="Breakout")
+        analyst = AnalystDecisionSchema(
+            setup_valid=True,
+            direction="SHORT",
+            confluence_score=7,
+            key_levels=KeyLevelsSchema(levels=[]),
+            reasoning=REASONING + " Extra context to pass the length gate.",
+        )
+        trader = TradeDecisionSchema.model_validate(
+            {
+                "action": "SHORT",
+                "confidence": 0.66,
+                "reasoning": REASONING,
+                "stop_atr_multiplier": "1.2",
+                "target_style": "ATR_2X",
+            }
+        )
+
+        await recorder.record_pipeline("BTCUSDT", scout, analyst, trader, 900)
+
+        event = publisher.events[-1]
+        assert isinstance(event, UiDecisionEventSchema)
+        facts = {f.label: f.value for f in event.facts}
+        assert facts["Stop"] == "1.2x ATR"
+        assert facts["Entry"] == "IMMEDIATE"
+        assert facts["Target"] == "ATR_2X"
 
 
 class TestRecordPositions:
@@ -390,3 +467,32 @@ class TestRecordTrend:
         assert (event.side, event.status, event.confidence) == (side, "FILLED", None)
         assert event.entry_price == Decimal(65000)
         assert event.reasoning == "weight 0.0000 -> 0.0500"
+
+
+class TestRecordBrainTrend:
+    async def test_publishes_state_levels_and_next_check(
+        self,
+        recorder: UiEventRecorder,
+        publisher: CollectingUiPublisher,
+    ) -> None:
+        trend = DailyTrendSchema.model_validate(
+            {
+                "state": "SHORT",
+                "upper": Decimal("110.5"),
+                "lower": Decimal(90),
+                "mid": Decimal("100.25"),
+                "lookback": 20,
+                "check_hours": 6,
+            }
+        )
+
+        await recorder.record_brain_trend("ETHUSDT", trend, 21_600_000)
+
+        (event,) = publisher.events
+        assert isinstance(event, UiBrainTrendEventSchema)
+        assert (event.symbol, event.state, event.next_check_ms) == (
+            "ETHUSDT",
+            "SHORT",
+            21_600_000,
+        )
+        assert (event.upper, event.mid, event.lower) == (110.5, 100.25, 90.0)

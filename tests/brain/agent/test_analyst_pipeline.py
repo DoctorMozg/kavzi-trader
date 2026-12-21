@@ -366,7 +366,7 @@ def run_pipeline(candle):
 @pytest.mark.asyncio
 async def test_algo_2_reaches_analyst_without_order_flow(run_pipeline) -> None:
     result, analyst = await run_pipeline(
-        algo_score=2, available_signals=5, analyst_score=5
+        algo_score=2, available_signals=6, analyst_score=5
     )
 
     assert analyst.call_count == 1
@@ -383,7 +383,7 @@ async def test_algo_2_still_skipped_with_order_flow(run_pipeline) -> None:
 
 @pytest.mark.asyncio
 async def test_raw_5_passes_normal_gate_without_order_flow(run_pipeline) -> None:
-    result, _ = await run_pipeline(algo_score=3, available_signals=5, analyst_score=5)
+    result, _ = await run_pipeline(algo_score=3, available_signals=6, analyst_score=5)
 
     assert not result.stop
     assert result.gates is not None
@@ -411,7 +411,7 @@ async def test_counter_trend_bump_applies_after_scaling(
 
     result, _ = await run_pipeline(
         algo_score=3,
-        available_signals=5,
+        available_signals=6,
         analyst_score=analyst_score,
         htf_trend=htf,
     )
@@ -424,12 +424,12 @@ async def test_counter_trend_bump_applies_after_scaling(
 @pytest.mark.asyncio
 async def test_scaled_gates_are_logged_at_info(caplog, run_pipeline) -> None:
     with caplog.at_level(logging.INFO, logger=_ANALYST_PIPELINE_LOGGER):
-        await run_pipeline(algo_score=3, available_signals=5, analyst_score=5)
+        await run_pipeline(algo_score=3, available_signals=6, analyst_score=5)
 
     records = [r for r in caplog.records if "gates scaled" in r.getMessage()]
     assert len(records) == 1
     assert records[0].levelno == logging.INFO
-    assert (records[0].available_signals, records[0].base_gate) == (5, 6)
+    assert (records[0].available_signals, records[0].base_gate) == (6, 6)
     assert records[0].effective_gate == 5
 
 

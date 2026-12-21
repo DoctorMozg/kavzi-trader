@@ -2,23 +2,21 @@ import { cva, type VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
-const badge = cva(
-  "inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase leading-none tracking-wider",
-  {
-    variants: {
-      tone: {
-        neutral: "bg-muted text-muted-foreground",
-        green: "bg-profit/15 text-profit",
-        red: "bg-loss/15 text-loss",
-        amber: "bg-warn/20 text-warn",
-        blue: "bg-sky-400/15 text-sky-300",
-        violet: "bg-violet-400/15 text-violet-300",
-        cyan: "bg-cyan-400/15 text-cyan-300",
-      },
+// Tones are SGON roles; the word inside always carries the meaning, the colour only repeats it.
+const badge = cva("label inline-flex items-center rounded-sm px-1.5 py-0.5 leading-none", {
+  variants: {
+    tone: {
+      neutral: "bg-muted text-soft",
+      ok: "bg-profit/14 text-profit",
+      danger: "bg-loss/14 text-loss",
+      warn: "bg-warn/14 text-warn",
+      read: "bg-read/14 text-read-text",
+      alt: "bg-alt/14 text-alt",
+      idle: "bg-idle/20 text-soft",
     },
-    defaultVariants: { tone: "neutral" },
   },
-);
+  defaultVariants: { tone: "neutral" },
+});
 
 export type BadgeTone = NonNullable<VariantProps<typeof badge>["tone"]>;
 

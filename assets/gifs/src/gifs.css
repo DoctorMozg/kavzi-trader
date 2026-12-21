@@ -1,0 +1,28 @@
+/* Shared look of the README GIF pages: an 800x450 paper sheet, scaled to the render size. */
+html, body { margin: 0; inline-size: 100%; block-size: 100%; overflow: hidden; background: var(--bg); }
+*, *::before, *::after { box-sizing: border-box; }
+body { font-family: var(--font-body); color: var(--ink); font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+.stage { position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 800px; block-size: 450px; transform-origin: 0 0; }
+.stage svg { position: absolute; inset: 0; overflow: visible; }
+.title { position: absolute; left: 32px; top: 24px; margin: 0; font: 800 28px/32px var(--font-display); letter-spacing: -0.02em; }
+.sub { position: absolute; left: 32px; top: 60px; margin: 0; font-size: 14px; line-height: 20px; color: var(--ink-soft); }
+.box { position: absolute; display: flex; align-items: center; justify-content: center; border: 1.5px solid var(--rule-strong);
+  background: var(--surface); border-radius: 2px; font: 600 14px/18px var(--font-display); white-space: nowrap; }
+.box.on { border-color: var(--ink); }
+.box.ink { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.note { position: absolute; font-size: 11px; line-height: 14px; color: var(--ink-dim); white-space: nowrap; }
+.pin { position: absolute; display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px;
+  background: color-mix(in srgb, var(--bg) 92%, transparent); font: 600 11px/14px var(--font-display);
+  letter-spacing: 0.08em; text-transform: uppercase; font-variation-settings: "wdth" 88; white-space: nowrap; color: var(--ink); }
+.pin::before { content: ""; inline-size: 7px; block-size: 7px; background: var(--pin, var(--ink)); flex: none; }
+.pin.signal { --pin: var(--signal); color: var(--signal-text); }
+.pin.read { --pin: var(--read); color: var(--read-text); }
+.pin.idle { --pin: var(--idle); color: var(--ink-dim); }
+.pin.danger { --pin: var(--danger); color: var(--danger); }
+.region { fill: none; stroke: var(--idle); stroke-width: 1.5; stroke-dasharray: 2 6; }
+.wire { fill: none; stroke: var(--rule-strong); stroke-width: 1.5; }
+.trace { fill: none; stroke: var(--signal); stroke-width: 3; stroke-linecap: square; }
+.caption { position: absolute; left: 0; right: 0; bottom: 22px; text-align: center; }
+.caption b { display: block; font: 700 16px/20px var(--font-display); }
+.caption span { font-size: 12px; line-height: 18px; color: var(--ink-dim); }

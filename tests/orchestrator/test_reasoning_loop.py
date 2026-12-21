@@ -680,7 +680,7 @@ def test_graduated_cooldown_low_confluence() -> None:
 
 
 def test_cooldown_bands_shift_down_with_missing_signals() -> None:
-    """With 5/8 signals the reject band tops at 3 and the low band at 1."""
+    """With 6/9 signals the reject band tops at 3 and the low band at 1."""
     loop = LlmPipelinePlugin(
         clock=_FROZEN_CLOCK,
         position_management=PositionManagementConfigSchema(),
@@ -689,7 +689,7 @@ def test_cooldown_bands_shift_down_with_missing_signals() -> None:
         deps_provider=AsyncMock(),
         analyst_cooldown_cycles=3,
     )
-    scaled = _gates(effective_regime_gate(VolatilityRegime.NORMAL, 5), 5)
+    scaled = _gates(effective_regime_gate(VolatilityRegime.NORMAL, 6), 6)
 
     assert loop._cooldowns.compute_rejection_cooldown(1, scaled) == 9
     assert loop._cooldowns.compute_rejection_cooldown(2, scaled) == 6
@@ -1019,7 +1019,7 @@ def _scaled_gate_result(gates: ConfluenceGatesSchema) -> PipelineResult:
 def test_should_enqueue_uses_carried_scaled_gate(
     scaled_loop: LlmPipelinePlugin,
 ) -> None:
-    scaled = _gates(effective_regime_gate(VolatilityRegime.NORMAL, 5), 5)
+    scaled = _gates(effective_regime_gate(VolatilityRegime.NORMAL, 6), 6)
     full = _full_gates(confluence_enter_min_for_regime(VolatilityRegime.NORMAL))
 
     assert scaled_loop._should_enqueue(_scaled_gate_result(scaled)) is True
@@ -1041,7 +1041,7 @@ def test_pipeline_result_requires_gate_with_analyst_decision() -> None:
 def test_cooldown_treats_carried_scaled_gate_as_valid_entry(
     scaled_loop: LlmPipelinePlugin,
 ) -> None:
-    scaled = _gates(effective_regime_gate(VolatilityRegime.NORMAL, 5), 5)
+    scaled = _gates(effective_regime_gate(VolatilityRegime.NORMAL, 6), 6)
     analyst = _make_analyst_decision(
         setup_valid=True, direction="LONG", confluence_score=5
     )
@@ -1754,7 +1754,7 @@ async def test_failed_enqueue_does_not_burn_cooldown() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("available", "shift"), [(8, 0), (5, 1)])
+@pytest.mark.parametrize(("available", "shift"), [(9, 0), (6, 1)])
 async def test_filter_chain_gets_threshold_shift_from_gates(
     available: int, shift: int
 ) -> None:
@@ -1776,3 +1776,23 @@ async def test_filter_chain_gets_threshold_shift_from_gates(
 
     params = mock_filter_chain.evaluate.call_args.args[0]
     assert params.confluence_threshold_shift == shift
+
+
+@pytest.mark.asyncio
+async def test_tick_refreshes_the_daily_trend_of_every_coin() -> None:
+    tracker = AsyncMock()
+    plugin = LlmPipelinePlugin(
+        clock=_FROZEN_CLOCK,
+        position_management=PositionManagementConfigSchema(),
+        symbols=["BTCUSDT", "ETHUSDT"],
+        router=AsyncMock(run=AsyncMock(return_value=_make_trade_result())),
+        deps_provider=DummyDepsProvider(_build_deps()),
+        trend_tracker=tracker,
+    )
+
+    await _run_one_tick(plugin, AsyncMock())
+
+    assert [c.args[0] for c in tracker.current.await_args_list] == [
+        "BTCUSDT",
+        "ETHUSDT",
+    ]

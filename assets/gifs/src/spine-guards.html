@@ -1,0 +1,98 @@
+<!doctype html>
+<!--
+  Spine guards: a first LONG signal is blocked at the funding filter; a second one opens all six
+  pre-trade filters, meets the risk limits from config.yaml and is sent to execution. Duration 12.5 s.
+-->
+<html lang="en"><head><meta charset="utf-8"><title>Spine guards</title>
+<link rel="stylesheet" href="kit/fonts.css"><link rel="stylesheet" href="kit/tokens.css"><link rel="stylesheet" href="gifs.css">
+<style>
+  .glabel { position: absolute; transform: translateX(-50%); font: 600 11px/14px var(--font-display); letter-spacing: 0.08em;
+    text-transform: uppercase; font-variation-settings: "wdth" 88; color: var(--ink-soft); white-space: nowrap; }
+  .chip { position: absolute; top: 198px; inline-size: 56px; block-size: 24px; margin-inline-start: -28px; display: flex;
+    align-items: center; justify-content: center; gap: 5px; background: var(--surface); border: 1.5px solid var(--ink);
+    border-radius: 2px; font: 700 11px/14px var(--font-display); letter-spacing: 0.08em; }
+  .chip.gold { border-color: var(--signal); color: var(--signal-text); }
+  .chip.gold::before { content: ""; inline-size: 6px; block-size: 6px; background: var(--signal); }
+  .chip.blocked { border-color: var(--danger); color: var(--danger); }
+  .pill { position: absolute; top: 312px; block-size: 28px; padding: 0 12px; font: 500 13px/25px var(--font-body);
+    border: 1.5px solid var(--ink); border-radius: 2px; background: var(--surface); white-space: nowrap; }
+  .blocked-note { position: absolute; left: 40px; top: 300px; font: 600 13px/18px var(--font-display); color: var(--danger); }
+</style>
+</head><body>
+<div class="stage">
+  <h1 class="title" id="title">Spine: every signal runs the chain</h1>
+  <svg viewBox="0 0 800 450">
+    <path class="wire" id="track" d="M24 210 H560" style="stroke-dasharray:4 6"/>
+    <g id="gates"></g>
+  </svg>
+  <div id="labels"></div>
+  <div class="box" id="risk" style="left:560px;top:188px;width:90px;height:44px">Risk</div>
+  <div class="box" id="exec" style="left:666px;top:188px;width:110px;height:44px">Execution</div>
+  <span class="pin signal" id="p-sent" style="left:666px;top:164px">Order sent</span>
+  <div class="chip" id="chip1">LONG</div>
+  <div class="chip gold" id="chip2">LONG</div>
+  <div class="blocked-note" id="blocked">Blocked at funding: crowded long</div>
+  <span class="note" id="n-limits" style="left:300px;top:290px">Risk limits from config.yaml</span>
+  <div class="pill" id="l0" style="left:300px">1.25% risk per trade</div>
+  <div class="pill" id="l1" style="left:460px">R:R at least 2.0</div>
+  <div class="pill" id="l2" style="left:594px">Max 2 positions</div>
+</div>
+<script src="/__ffkit/ffkit-page.js"></script>
+<script src="stage.js"></script>
+<script src="scene.js"></script>
+<script>
+const FILTERS = ["Funding", "Liquidity", "Correlation", "Volatility", "Fear & Greed", "Spike cooldown"];
+const GATE_X = FILTERS.map((_, i) => 110 + 76 * i);
+const STRUCT = ["title", "track", "gates", "labels", "risk", "exec"];
+Stage.start({
+  defaults: { duration: 12.5 },
+  setup() {
+    Scene.fit();
+    const ns = "http://www.w3.org/2000/svg";
+    const gates = GATE_X.map((x, i) => {
+      const r = document.createElementNS(ns, "rect");
+      Object.entries({ x: x - 3, y: 188, width: 6, height: 44, rx: 1 }).forEach(([k, v]) => r.setAttribute(k, v));
+      Scene.$("gates").append(r);
+      const label = document.createElement("span");
+      label.className = "glabel";
+      label.textContent = FILTERS[i];
+      label.style.left = `${x}px`;
+      label.style.top = i % 2 ? "244px" : "160px";
+      Scene.$("labels").append(label);
+      return r;
+    });
+    return { gates };
+  },
+  render(t, p, f, s) {
+    const { seg, EASE } = Stage;
+    const { $, show } = Scene;
+    STRUCT.forEach((id) => show($(id), seg(t, 0, 0.42)));
+    // First signal: stopped at the funding filter.
+    const x1 = 20 + (GATE_X[0] - 34 - 20) * seg(t, 0.8, 0.9, EASE.key);
+    $("chip1").style.left = `${x1}px`;
+    const blocked = t >= 1.7 && t < 3.8;
+    $("chip1").classList.toggle("blocked", blocked);
+    show($("chip1"), t >= 0.8 ? 1 - seg(t, 3.4, 0.42) : 0);
+    show($("blocked"), seg(t, 1.8, 0.24) - seg(t, 3.4, 0.42));
+    // Second signal: the gold one opens every filter on its way to Risk.
+    const tGo = 4.2, tRisk = 8.4;
+    const x2 = 20 + (560 - 34 - 20) * seg(t, tGo, tRisk - tGo, EASE.linear);
+    $("chip2").style.left = `${x2}px`;
+    show($("chip2"), t >= tGo ? 1 - seg(t, tRisk + 0.3, 0.3) : 0);
+    s.gates.forEach((g, i) => {
+      const open = t >= tGo && x2 >= GATE_X[i] - 44 ? seg(t, tGo + ((GATE_X[i] - 44 - 20) / 506) * (tRisk - tGo), 0.18) : 0;
+      const h = 44 - 32 * open;
+      g.setAttribute("y", 210 - h / 2);
+      g.setAttribute("height", h);
+      g.setAttribute("fill", i === 0 && blocked ? "var(--danger)" : open > 0.5 ? "var(--ok)" : "var(--ink)");
+    });
+    $("risk").classList.toggle("on", t >= tRisk);
+    show($("n-limits"), seg(t, tRisk + 0.2, 0.24));
+    ["l0", "l1", "l2"].forEach((id, i) => show($(id), seg(t, tRisk + 0.3 + 0.36 * i, 0.24)));
+    const sent = t >= 10.4;
+    $("exec").classList.toggle("ink", sent);
+    show($("p-sent"), sent ? 1 : 0);
+  },
+});
+</script>
+</body></html>

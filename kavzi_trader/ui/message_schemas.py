@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, TypeAdapter
 from kavzi_trader.ui.event_schemas import (
     UI_MODEL_CONFIG,
     UiAccountEventSchema,
+    UiBrainTrendEventSchema,
     UiCandleSchema,
     UiDecisionEventSchema,
     UiEvent,
@@ -32,6 +33,10 @@ class UiSnapshotSchema(BaseModel):
     )
     candle_interval: Annotated[str | None, Field()] = None
     trend: Annotated[UiTrendStateEventSchema | None, Field()] = None
+    # Latest LLM-pipeline daily trend per coin, sorted by symbol.
+    brain_trends: Annotated[list[UiBrainTrendEventSchema], Field()] = Field(
+        default_factory=list
+    )
 
     model_config = UI_MODEL_CONFIG
 

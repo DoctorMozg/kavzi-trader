@@ -129,14 +129,14 @@ class TestStrategySelection:
         assert isinstance(wiring.loop._plugin, TrendFollowingPlugin)
         assert wiring.external_loop is None
 
-    def test_shipped_config_runs_trend_and_passes_its_guards(
+    def test_shipped_config_runs_llm_and_passes_its_guards(
         self, app_config: AppConfig
     ) -> None:
         composer = OrchestratorComposer(app_config, paper=True)
 
         composer._validate_strategy()
 
-        assert app_config.strategy.active == "trend_following"
+        assert app_config.strategy.active == "llm_pipeline"
 
     def test_llm_pipeline_builds_the_llm_plugin(self, app_config: AppConfig) -> None:
         configured = _config(app_config, active="llm_pipeline")

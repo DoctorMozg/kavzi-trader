@@ -28,6 +28,7 @@ from kavzi_trader.brain.schemas.dependencies import (
 )
 from kavzi_trader.domain.algorithm_confluence import MAX_DISCRETIONARY_POINTS
 from kavzi_trader.domain.analyst_decision import AnalystDecisionSchema
+from kavzi_trader.domain.daily_trend import DailyTrendSchema
 from kavzi_trader.indicators.htf import HtfTrendSchema
 
 logger = logging.getLogger(__name__)
@@ -135,6 +136,7 @@ class ContextBuilder:
                 str(sentiment.confidence_adjustment) if sentiment else None
             ),
             htf_trend=self._format_htf_trend(deps.htf_trend),
+            daily_trend=self._format_daily_trend(deps.daily_trend, deps.current_price),
         )
         logger.debug(
             "Built analyst context for %s: %d keys",
@@ -142,6 +144,29 @@ class ContextBuilder:
             len(context),
         )
         return context
+
+    @staticmethod
+    def _format_daily_trend(
+        trend: DailyTrendSchema | None, price: Decimal
+    ) -> str | None:
+        """Daily Donchian state with each level's distance from price."""
+        if trend is None:
+            return None
+
+        def level(name: str, value: Decimal) -> str:
+            distance = (value - price) / price * 100
+            return f"{name} {value:.6g} ({distance:+.2f}%)"
+
+        flips = {
+            "LONG": "a check close below mid goes FLAT, below lower goes SHORT",
+            "SHORT": "a check close above mid goes FLAT, above upper goes LONG",
+            "FLAT": "a check close above upper goes LONG, below lower goes SHORT",
+        }[trend.state]
+        return (
+            f"{trend.state} ({trend.lookback}-day Donchian, checked every "
+            f"{trend.check_hours}h). {level('Upper', trend.upper)}, "
+            f"{level('mid', trend.mid)}, {level('lower', trend.lower)}; {flips}."
+        )
 
     @staticmethod
     def _format_htf_trend(htf: HtfTrendSchema | None) -> str | None:
@@ -264,7 +289,7 @@ class ContextBuilder:
             high_confluence_min=signal_adjusted_threshold(
                 HIGH_CONFLUENCE_SCORE, available_signals
             ),
-            # "All but one signal" keeps the breakout cue reachable at 5/8 data.
+            # "All but one signal" keeps the breakout cue reachable with a gap.
             breakout_algo_min=max(0, available_signals - 1),
             sentiment_summary=sentiment.summary if sentiment else None,
             sentiment_bias=(sentiment.sentiment_bias if sentiment else None),
@@ -272,6 +297,7 @@ class ContextBuilder:
                 str(sentiment.confidence_adjustment) if sentiment else None
             ),
             atr_fallback_targets=atr_fallback,
+            daily_trend=self._format_daily_trend(deps.daily_trend, deps.current_price),
         )
         logger.debug(
             "Built trader context for %s: %d keys",

@@ -53,7 +53,7 @@ def test_analyst_prompt_has_no_volatility_penalty_instruction() -> None:
 
 
 def test_risk_framework_is_condensed() -> None:
-    """Risk framework used to repeat the 8-signal rubric verbatim. After
+    """Risk framework used to repeat the signal rubric verbatim. After
     compression the rendered block stays under ~1700 chars; if it regrows
     past 2500 the redundant rubric has slipped back in.
     """
@@ -62,7 +62,7 @@ def test_risk_framework_is_condensed() -> None:
     rendered = loader.render_system_prompt("analyst", context=context)
     # Capture roughly the risk_framework section: from its heading down
     # to the next top-level block heading.
-    framework_start = rendered.index("CONFLUENCE SCORING (0-11 scale)")
+    framework_start = rendered.index("CONFLUENCE SCORING (0-12 scale)")
     framework_end = rendered.index("VOLATILITY REGIMES", framework_start)
     framework_block = rendered[framework_start:framework_end]
     # Reject any regression that lets the old ~1000-char rubric come back.

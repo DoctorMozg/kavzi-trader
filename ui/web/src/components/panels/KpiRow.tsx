@@ -13,11 +13,11 @@ interface KpiProps {
 
 function Kpi({ label, hint, value, sub, tone }: KpiProps) {
   return (
-    <div className="min-w-0 rounded-lg border bg-card px-3 py-2">
-      <div className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+    <div className="min-w-0 px-4 py-3">
+      <div className="label text-muted-foreground">
         <Hint content={hint}>{label}</Hint>
       </div>
-      <div className={cn("truncate text-lg font-semibold tabular-nums", tone)}>{value}</div>
+      <div className={cn("truncate font-display text-2xl font-semibold leading-8 [font-variation-settings:'wdth'_78]", tone)}>{value}</div>
       <div className="h-4 text-xs tabular-nums text-muted-foreground">{sub}</div>
     </div>
   );
@@ -35,7 +35,8 @@ export function KpiRow() {
   const wins = closed.filter((c) => Number(c.pnl_usdt) > 0).length;
 
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+    // Ruled columns under an ink rule rather than a grid of boxed cards (SG-L3).
+    <div className="grid grid-cols-2 divide-x border-t-2 border-b border-t-foreground bg-card md:grid-cols-3 xl:grid-cols-6">
       <Kpi label="Balance" hint="Wallet balance in USDT, realised PnL included, open positions excluded." value={balance === null ? "-" : fmtUsd(balance)} sub="USDT" />
       <Kpi
         label="Session PnL"

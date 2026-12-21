@@ -7,6 +7,7 @@ from kavzi_trader.domain.algorithm_confluence import (
     DualConfluenceSchema,
 )
 from kavzi_trader.domain.candlestick import CandlestickSchema
+from kavzi_trader.domain.daily_trend import DailyTrendSchema
 from kavzi_trader.domain.indicator_schemas import TechnicalIndicatorsSchema
 from kavzi_trader.order_flow.schemas import OrderFlowSchema
 
@@ -22,6 +23,7 @@ class ConfluenceCalculator:
         candle: CandlestickSchema,
         indicators: TechnicalIndicatorsSchema,
         order_flow: OrderFlowSchema | None,
+        daily_trend: DailyTrendSchema | None = None,
     ) -> DualConfluenceSchema:
         """Evaluate confluence for both LONG and SHORT directions."""
         long = self.evaluate(
@@ -29,6 +31,7 @@ class ConfluenceCalculator:
             candle,
             indicators,
             order_flow,
+            daily_trend,
             is_detected_side=(detected_side == "LONG"),
         )
         short = self.evaluate(
@@ -36,13 +39,16 @@ class ConfluenceCalculator:
             candle,
             indicators,
             order_flow,
+            daily_trend,
             is_detected_side=(detected_side == "SHORT"),
         )
         logger.debug(
-            "Dual confluence: detected_side=%s long=%d/8 short=%d/8",
+            "Dual confluence: detected_side=%s long=%d/%d short=%d/%d",
             detected_side,
             long.score,
+            long.available_signals,
             short.score,
+            short.available_signals,
         )
         return DualConfluenceSchema(
             long=long,
@@ -56,6 +62,7 @@ class ConfluenceCalculator:
         candle: CandlestickSchema,
         indicators: TechnicalIndicatorsSchema,
         order_flow: OrderFlowSchema | None,
+        daily_trend: DailyTrendSchema | None = None,
         *,
         is_detected_side: bool = True,
     ) -> AlgorithmConfluenceSchema:
@@ -79,6 +86,7 @@ class ConfluenceCalculator:
         funding_favorable = self._funding_favorable(order_flow, side)
         oi_supports_direction = self._oi_supports_direction(order_flow, side)
         oi_funding_divergence = self._oi_funding_divergence(order_flow, side)
+        trend_aligned = daily_trend is not None and daily_trend.state == side
 
         score = sum(
             [
@@ -90,6 +98,7 @@ class ConfluenceCalculator:
                 oi_supports_direction,
                 oi_funding_divergence,
                 volume_spike,
+                trend_aligned,
             ],
         )
 
@@ -101,7 +110,7 @@ class ConfluenceCalculator:
             )
         logger.debug(
             "Confluence: ema=%s rsi=%s spike=%s vol=%s boll=%s fund=%s oi=%s "
-            "div=%s score=%d",
+            "div=%s trend=%s score=%d",
             ema_alignment,
             rsi_favorable,
             volume_spike,
@@ -110,6 +119,7 @@ class ConfluenceCalculator:
             funding_favorable,
             oi_supports_direction,
             oi_funding_divergence,
+            trend_aligned,
             int(score),
         )
 
@@ -122,16 +132,20 @@ class ConfluenceCalculator:
             oi_supports_direction=oi_supports_direction,
             oi_funding_divergence=oi_funding_divergence,
             volume_spike=volume_spike,
+            trend_aligned=trend_aligned,
             score=int(score),
-            available_signals=self._available_signals(indicators, order_flow),
+            available_signals=self._available_signals(
+                indicators, order_flow, daily_trend
+            ),
         )
 
     @staticmethod
     def _available_signals(
         indicators: TechnicalIndicatorsSchema,
         order_flow: OrderFlowSchema | None,
+        daily_trend: DailyTrendSchema | None,
     ) -> int:
-        """Count signals whose inputs exist (EMA, RSI, VOL+SPIKE, BB, 3 order-flow)."""
+        """Count signals whose inputs exist (EMA, RSI, VOL+SPIKE, BB, 3 OF, TREND)."""
         available = 0
         if None not in (indicators.ema_20, indicators.ema_50, indicators.ema_200):
             available += 1
@@ -143,6 +157,8 @@ class ConfluenceCalculator:
             available += 1
         if order_flow is not None:
             available += 3
+        if daily_trend is not None:
+            available += 1
         return available
 
     def _ema_alignment(

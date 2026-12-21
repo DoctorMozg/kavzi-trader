@@ -269,7 +269,7 @@ class UiDemoFeed:
             symbol,
             "analyst",
             side,
-            f"Setup valid, confluence {confluence}/11",
+            f"Setup valid, confluence {confluence}/12",
             reasoning="Higher-timeframe trend agrees; RSI reset from extreme; "
             "funding neutral; liquidity cluster above recent high.",
             latency_ms=self._rng.randint(900, 2200),

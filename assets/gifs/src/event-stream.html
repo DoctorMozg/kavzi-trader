@@ -1,0 +1,123 @@
+<!doctype html>
+<!--
+  Event sourcing, live: the orchestrator appends events to five Redis streams; each one is pushed over
+  WebSocket to the dashboard feed. The newest event is the gold one. Duration 12.5 s.
+-->
+<html lang="en"><head><meta charset="utf-8"><title>Event stream</title>
+<link rel="stylesheet" href="kit/fonts.css"><link rel="stylesheet" href="kit/tokens.css"><link rel="stylesheet" href="gifs.css">
+<style>
+  .stream { position: absolute; left: 200px; width: 290px; height: 32px; display: flex; align-items: center; padding-inline-start: 12px;
+    background: var(--surface); border: 1.5px solid var(--rule-strong); border-inline-start: 3px solid var(--ink); border-radius: 2px;
+    font: 400 12px/16px var(--font-code); color: var(--ink-soft); }
+  .dash { position: absolute; left: 560px; top: 96px; width: 216px; height: 224px; background: var(--surface);
+    border: 1.5px solid var(--rule-strong); border-radius: 2px; overflow: hidden; }
+  .dash .head { block-size: 26px; padding: 6px 10px; border-block-end: 1px solid var(--rule); font: 600 11px/14px var(--font-display);
+    letter-spacing: 0.08em; text-transform: uppercase; font-variation-settings: "wdth" 88; color: var(--ink-dim); }
+  .feed { position: absolute; left: 12px; right: 12px; top: 112px; }
+  .item { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; block-size: 16px; }
+  .item i { inline-size: 6px; block-size: 6px; background: var(--read); flex: none; }
+  .item b { block-size: 4px; background: var(--rule-strong); border-radius: 2px; }
+  .item span { font: 400 10px/12px var(--font-code); color: var(--ink-dim); }
+</style>
+</head><body>
+<div class="stage">
+  <h1 class="title" id="title">Event sourcing, live</h1>
+  <svg viewBox="0 0 800 450" id="svg">
+    <path class="wire" id="ws" d="M490 112 H520 M490 160 H520 M490 208 H520 M490 256 H520 M490 304 H520 M520 112 V304 M520 208 H560" style="stroke-dasharray:3 4"/>
+    <path class="wire" id="feed-in" d="M152 220 H176 M176 112 V304"/>
+  </svg>
+  <div class="box ink" id="orch" style="left:32px;top:196px;width:120px;height:48px">Orchestrator</div>
+  <span class="pin" id="p-redis" style="left:200px;top:74px">Redis Streams</span>
+  <span class="pin read" id="p-ws" style="left:470px;top:318px">WebSocket</span>
+  <div id="streams"></div>
+  <div class="dash" id="dash"><div class="head">Dashboard</div>
+    <svg viewBox="0 0 216 80" width="216" height="80" style="position:absolute;left:0;top:28px" id="chart"></svg>
+    <div class="feed" id="feed"></div>
+  </div>
+  <svg viewBox="0 0 800 450"><g id="flights"></g></svg>
+  <div class="caption" id="caption"><b>Decisions and orders are appended to Redis Streams</b>
+    <span>Audit trail on the left, live dashboard on the right</span></div>
+</div>
+<script src="/__ffkit/ffkit-page.js"></script>
+<script src="stage.js"></script>
+<script src="scene.js"></script>
+<script>
+const STREAMS = ["orders", "positions", "decisions", "system", "liquidations"];
+const ROW_Y = STREAMS.map((_, i) => 112 + 48 * i);
+const EVENTS = [2, 0, 1, 2, 3, 0, 2, 4, 1, 2, 0, 3];
+const FIRST = 0.8, EVERY = 0.62, FLY = 0.5, PUSH = 0.42, FEED_ROWS = 5;
+const CANDLES = [[30, 44, 26, 48], [44, 40, 34, 52], [40, 30, 24, 46], [30, 36, 22, 40], [36, 26, 18, 42], [26, 32, 20, 38],
+  [32, 22, 14, 34], [22, 28, 16, 36], [28, 18, 10, 30], [18, 24, 12, 30], [24, 14, 8, 28], [14, 20, 6, 24]];
+const STRUCT = ["title", "ws", "feed-in", "orch", "p-redis", "p-ws", "streams", "dash"];
+Stage.start({
+  defaults: { duration: 12.5 },
+  setup() {
+    Scene.fit();
+    const ns = "http://www.w3.org/2000/svg";
+    const mk = (tag, attrs, parent) => {
+      const el = document.createElementNS(ns, tag);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      parent.append(el);
+      return el;
+    };
+    STREAMS.forEach((name, i) => {
+      const row = document.createElement("div");
+      row.className = "stream";
+      row.style.top = `${ROW_Y[i] - 16}px`;
+      row.textContent = `kt:events:${name}`;
+      Scene.$("streams").append(row);
+    });
+    // A static mini price chart: open, close, high, low in chart pixels (y grows down).
+    CANDLES.forEach(([o, c, h, l], i) => {
+      const x = 14 + i * 16;
+      mk("line", { x1: x, x2: x, y1: h + 8, y2: l + 8, stroke: "var(--ink)", "stroke-width": 1 }, Scene.$("chart"));
+      mk("rect", { x: x - 4, y: Math.min(o, c) + 8, width: 8, height: Math.max(2, Math.abs(o - c)),
+        fill: c < o ? "var(--surface)" : "var(--ink)", stroke: "var(--ink)", "stroke-width": 1 }, Scene.$("chart"));
+    });
+    const perRow = STREAMS.map(() => 0);
+    const events = EVENTS.map((row, i) => {
+      const slot = perRow[row]++;
+      const x = 400 + slot * 16, y = ROW_Y[row];
+      const fly = mk("path", { d: `M152 220 H176 V${y} H196`, fill: "none" }, Scene.$("flights"));
+      const push = mk("path", { d: `M490 ${y} H520 V208 H560`, fill: "none" }, Scene.$("flights"));
+      const token = mk("rect", { width: 10, height: 10, x: -5, y: -5, rx: 1 }, Scene.$("flights"));
+      const ws = mk("rect", { width: 7, height: 7, x: -3.5, y: -3.5, fill: "var(--read)" }, Scene.$("flights"));
+      const item = document.createElement("div");
+      item.className = "item";
+      item.innerHTML = `<i></i><span>${STREAMS[row]}</span><b style="inline-size:${28 + ((i * 37) % 60)}px"></b>`;
+      Scene.$("feed").append(item);
+      const start = FIRST + EVERY * i;
+      return { fly, push, token, ws, item, x, y, start, land: start + FLY };
+    });
+    return { events };
+  },
+  render(t, p, f, s) {
+    const { seg, EASE } = Stage;
+    const { $, along, show } = Scene;
+    STRUCT.forEach((id) => show($(id), seg(t, 0, 0.42)));
+    const landed = s.events.filter((e) => t >= e.land);
+    const newest = landed.at(-1);
+    s.events.forEach((e) => {
+      const k = seg(t, e.start, FLY, EASE.track);
+      // A token runs the bus to its stream, then sits at the stream's tail; only the newest is gold.
+      const pt = t < e.land ? along(e.fly, k) : { x: e.x, y: e.y };
+      e.token.setAttribute("transform", `translate(${pt.x} ${pt.y})`);
+      e.token.style.opacity = t >= e.start ? 1 : 0;
+      e.token.setAttribute("fill", e === newest ? "var(--signal)" : "var(--ink)");
+      const kp = seg(t, e.land + 0.12, PUSH, EASE.track);
+      const wp = along(e.push, kp);
+      e.ws.setAttribute("transform", `translate(${wp.x} ${wp.y})`);
+      e.ws.style.opacity = kp > 0 && kp < 1 ? 1 : 0;
+    });
+    // The feed shows the newest pushes on top.
+    const shown = s.events.filter((e) => t >= e.land + 0.12 + PUSH);
+    s.events.forEach((e) => { e.item.style.opacity = 0; });
+    shown.slice(-FEED_ROWS).reverse().forEach((e, i) => {
+      e.item.style.top = `${i * 20}px`;
+      e.item.style.opacity = i === 0 ? seg(t, e.land + 0.12 + PUSH, 0.18) : 1;
+    });
+    show($("caption"), seg(t, 9.2, 0.42));
+  },
+});
+</script>
+</body></html>

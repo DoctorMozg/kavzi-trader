@@ -2,7 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-ALGO_SIGNAL_COUNT = 8
+ALGO_SIGNAL_COUNT = 9
 MAX_DISCRETIONARY_POINTS = 3
 
 
@@ -17,6 +17,8 @@ class AlgorithmConfluenceSchema(BaseModel):
     oi_supports_direction: Annotated[bool, Field(...)]
     oi_funding_divergence: Annotated[bool, Field(...)]
     volume_spike: Annotated[bool, Field(...)]
+    # Daily Donchian state (LONG/SHORT) points the same way as this side.
+    trend_aligned: Annotated[bool, Field(default=False)]
     score: Annotated[int, Field(..., ge=0, le=ALGO_SIGNAL_COUNT)]
     # Signals whose inputs exist; the rest are scored False, not "bad".
     available_signals: Annotated[
