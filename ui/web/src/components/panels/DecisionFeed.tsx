@@ -8,7 +8,7 @@ import { useStore } from "@/state/store";
 
 const SCROLLED_PX = 8;
 const selectClass =
-  "rounded border bg-muted px-1.5 py-0.5 text-xs text-foreground outline-none focus-visible:ring-1 focus-visible:ring-sky-400";
+  "rounded-sm border bg-card px-1.5 py-0.5 text-xs text-foreground outline-none hover:border-foreground focus-visible:ring-1 focus-visible:ring-focus";
 
 // Newest-first list that stops accepting new rows while the reader hovers or has scrolled down.
 function useFrozenList(live: Decision[]) {
@@ -49,8 +49,14 @@ export function DecisionFeed() {
   const [stage, setStage] = useState<Stage | "">("");
   const listRef = useRef<HTMLUListElement>(null);
 
+  // Scout SKIPs arrive every bar for every coin; they show only when filtered to Scout.
   const live = decisions
-    .filter((d) => (!symbol || d.symbol === symbol) && (!stage || d.stage === stage))
+    .filter(
+      (d) =>
+        (!symbol || d.symbol === symbol) &&
+        (!stage || d.stage === stage) &&
+        (stage === "scout" || d.stage !== "scout" || d.verdict !== "SKIP"),
+    )
     .reverse();
   const { items, frozen, newCount, handlers, release } = useFrozenList(live);
 
@@ -97,7 +103,7 @@ export function DecisionFeed() {
         <button
           type="button"
           onClick={jumpToLatest}
-          className="border-b bg-sky-400/10 py-1 text-xs text-sky-300 hover:bg-sky-400/20"
+          className="label border-b bg-foreground py-1 text-background hover:opacity-90"
         >
           {newCount} new, jump to latest
         </button>

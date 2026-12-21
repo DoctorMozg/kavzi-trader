@@ -545,12 +545,12 @@ external_sources:
 
   # Sentiment Synthesizer — cheap LLM that pre-digests raw external data
   # into a compact summary for Analyst/Trader consumption.
-  # Uses OpenRouter (same KT_OPENROUTER_API_KEY as brain agents) unless
-  # provider is "anthropic" (default model claude-sonnet-5-5, effort low).
+  # provider "anthropic" (KT_ANTHROPIC_API_KEY, default model claude-sonnet-5-5,
+  # effort low) or "openrouter" (KT_OPENROUTER_API_KEY, e.g. model_id
+  # "deepseek/deepseek-chat-v3-0324").
   synthesizer:
     enabled: true
-    provider: "openrouter"
-    model_id: "deepseek/deepseek-chat-v3-0324"
+    provider: "anthropic"
     temperature: 0.0
     retries: 1
 
@@ -586,11 +586,12 @@ paper:
 # Strategy — which plugin feeds the execution queue
 # -----------------------------------------------------------------------------
 strategy:
-  # trend_following = Donchian trend rule on daily levels (default); paper only, needs
+  # trend_following = Donchian trend rule on daily levels; paper only, needs
   # paper.reset_on_start: false and --paper.
-  # llm_pipeline = Scout -> Analyst -> Trader. Its July 2026 replay lost 4% vs
-  # +7.8% buy-and-hold, with direction worse than random (evals/README.md).
-  active: trend_following
+  # llm_pipeline = Scout -> Analyst -> Trader, fed the same daily channel as a
+  # 9th confluence signal. Its July 2026 replay lost 4% vs +7.8% buy-and-hold,
+  # with direction worse than random (evals/README.md). Paper since 2026-12-10.
+  active: llm_pipeline
 
   # EXPERIMENTAL: the rule failed its 20/40/80 preregistration; lookback 20
   # alone is under a paper-only forward test until 2027-11-16. Since

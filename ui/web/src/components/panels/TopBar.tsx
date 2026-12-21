@@ -5,10 +5,11 @@ import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
 import { useStore } from "@/state/store";
 
-const STATUS_DOT = {
-  live: "bg-profit",
-  connecting: "bg-warn animate-pulse",
-  reconnecting: "bg-loss animate-pulse",
+// The live link is the one gold signal of the page (SG-C1); trouble states use their own roles.
+const STATUS_TONE = {
+  live: "text-signal-text",
+  connecting: "text-warn",
+  reconnecting: "text-loss",
 } as const;
 
 function ConnectionIndicator() {
@@ -17,10 +18,12 @@ function ConnectionIndicator() {
   const now = useNow();
   return (
     <div className="flex items-center gap-2 text-xs text-muted-foreground">
-      <span className={cn("size-2 rounded-full", STATUS_DOT[status])} />
-      <Hint className="capitalize" content="WebSocket link to the dashboard server. The trader keeps running if this drops.">
-        {status}
-      </Hint>
+      <span className={cn("label flex items-center gap-1.5", STATUS_TONE[status])}>
+        <span aria-hidden className="size-[7px] bg-current" />
+        <Hint content="WebSocket link to the dashboard server. The trader keeps running if this drops.">
+          {status}
+        </Hint>
+      </span>
       {lastMessageMs !== null && (
         <Hint plain className="tabular-nums" content="Time since the last message from the server">
           {fmtDuration(now - lastMessageMs)} ago
@@ -44,8 +47,14 @@ function Uptime() {
 export function TopBar() {
   const isPaper = useStore((s) => s.data.account?.is_paper);
   return (
-    <header className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b bg-card px-4 py-2">
-      <h1 className="text-sm font-semibold tracking-tight">KavziTrader</h1>
+    <header
+      data-theme="enamel"
+      className="flex min-h-16 flex-wrap items-center gap-x-6 gap-y-2 bg-background px-6 py-3 text-foreground"
+    >
+      <div className="flex items-center gap-3">
+        <img src="/mark-enamel.svg" alt="" className="size-6" />
+        <h1 className="text-[22px] font-bold leading-7 tracking-[-0.01em]">KavziTrader</h1>
+      </div>
       {isPaper !== undefined && (
         <Hint
           plain
@@ -55,7 +64,7 @@ export function TopBar() {
               : "Live mode: orders go to Binance with real funds."
           }
         >
-          <Badge tone={isPaper ? "blue" : "amber"}>{isPaper ? "Paper" : "Live"}</Badge>
+          <Badge tone={isPaper ? "read" : "warn"}>{isPaper ? "Paper" : "Live"}</Badge>
         </Hint>
       )}
       <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-1">

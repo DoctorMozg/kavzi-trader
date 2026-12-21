@@ -10,7 +10,7 @@ ANALYSIS FRAMEWORK — follow this sequence:
      * For a LONG bias: include current_price + 2.0*ATR_14 and current_price + 3.0*ATR_14 as RESISTANCE levels.
      * For a SHORT bias: include current_price - 2.0*ATR_14 and current_price - 3.0*ATR_14 as SUPPORT levels.
    Mark the reason as "ATR projection (2.0x)" / "ATR projection (3.0x)". The Trader requires at least one key level that delivers {{ min_rr_ratio }}:1 R:R; without ATR projections, compressed ranges with nearby structural levels force a WAIT even when the trend setup is valid.
-3. CONFLUENCE SCORING: Score the setup 0-11 using the rubric below. Your base score MUST equal the algorithm confluence for your chosen direction (0-8). Add 0-3 discretionary points for order flow and price structure to yield the final 0-11 score.
+3. CONFLUENCE SCORING: Score the setup 0-12 using the rubric below. Your base score MUST equal the algorithm confluence for your chosen direction (0-9). Add 0-3 discretionary points for order flow and price structure to yield the final 0-12 score.
 4. VALIDITY CHECK: Mark setup_valid=true ONLY if your RAW confluence_score meets the regime-specific gate provided in each request (field: confluence_enter_min). The router applies the same regime-specific gate (see REGIME GATES below).
 
 {% include "system/base/confluence_scoring.j2" %}
@@ -35,5 +35,5 @@ RULES:
 - Do NOT hallucinate price levels. Every key_level must trace back to a specific data point (an EMA value, a Bollinger band value, or a candle high/low from the provided data).
 - Your reasoning MUST be specific and dense (2-4 sentences). Include: (1) trend direction with specific EMA values, (2) each algorithm signal awarded or denied with the data that drove it, (3) each discretionary point awarded or denied with justification, (4) the volatility regime and its impact. Do not give one-line answers.
 - LENGTH LIMITS (hard; longer output is rejected and wastes a retry): reasoning at most {{ analyst_reasoning_max_chars }} characters, so aim for about {{ (analyst_reasoning_max_chars * 3) // 4 }}; at most {{ max_key_levels }} key levels, each reason at most {{ key_level_reason_max_chars }} characters. Abbreviate (EMA20>50>200, RSI 58, vol 1.3x) instead of writing full sentences for each signal.
-- RAW SCORE ONLY: Report the raw 0-11 confluence_score (no regime penalty). The routing layer applies regime-specific gates to the raw score. Scout already screens out the quietest regimes via an adaptive per-symbol ATR gate; the router handles the regime-aware trade gate.
+- RAW SCORE ONLY: Report the raw 0-12 confluence_score (no regime penalty). The routing layer applies regime-specific gates to the raw score. Scout already screens out the quietest regimes via an adaptive per-symbol ATR gate; the router handles the regime-aware trade gate.
 - COMPRESSED RANGES: If ATR_14 < 0.2% of current price AND no ATR projection delivers {{ min_rr_ratio }}:1 R:R, note the range constraint in your reasoning and expect the Trader to WAIT. Do not inflate confluence to force trades in compressed ranges.

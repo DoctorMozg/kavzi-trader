@@ -6,9 +6,15 @@ from pydantic import BaseModel, ConfigDict
 
 from kavzi_trader.domain.candlestick import CandlestickSchema
 from kavzi_trader.domain.indicator_schemas import TechnicalIndicatorsSchema
+from kavzi_trader.domain.scout_check import ScoutCheckSchema
 from kavzi_trader.domain.scout_decision import ScoutDecisionSchema
 from kavzi_trader.domain.scout_dependencies import ScoutDependenciesSchema
+from kavzi_trader.domain.scout_inspection import ScoutInspectionSchema
 from kavzi_trader.spine.filters.scout_config import ScoutConfigSchema
+from kavzi_trader.spine.filters.scout_inspector import ScoutInspector
+from kavzi_trader.spine.filters.scout_measurements_schema import (
+    ScoutMeasurementsSchema,
+)
 from kavzi_trader.spine.risk.regime_policy import RegimePolicy
 
 logger = logging.getLogger(__name__)
@@ -44,6 +50,25 @@ class _GateOutcomeSchema(BaseModel):
 
 _GATE_PASS = _GateOutcomeSchema(passed=True)
 
+# Pattern criteria in the priority order the Scout tries them.
+_PATTERNS = (
+    "BREAKOUT",
+    "TREND_CONTINUATION",
+    "REVERSAL",
+    "VOLUME_SPIKE",
+    "MOMENTUM_SHIFT",
+    "TREND_PULLBACK",
+)
+
+
+class _CriterionOutcomeSchema(BaseModel):
+    """One criterion's result; ``allowed`` is False when EXTREME bars it."""
+
+    pattern: str
+    result: _ScoutCriterionResultSchema
+    allowed: bool
+    model_config = ConfigDict(frozen=True)
+
 
 class ScoutFilter:
     """Deterministic pattern filter replacing the LLM-based Scout agent.
@@ -55,6 +80,7 @@ class ScoutFilter:
     def __init__(self, config: ScoutConfigSchema, regime_policy: RegimePolicy) -> None:
         self._cfg = config
         self._regime_policy = regime_policy
+        self._inspector = ScoutInspector(config)
 
     # ------------------------------------------------------------------
     # Public interface (satisfies ScoutRunner protocol)
@@ -77,37 +103,31 @@ class ScoutFilter:
     # ------------------------------------------------------------------
 
     def _evaluate(self, deps: ScoutDependenciesSchema) -> ScoutDecisionSchema:
-        regime_outcome = self._check_regime_gate(deps)
-        if not regime_outcome.passed:
-            return ScoutDecisionSchema(
-                verdict="SKIP",
-                reason=regime_outcome.reason or "",
-                pattern_detected=None,
-            )
-
-        atr_outcome = self._check_atr_gate(deps)
-        if not atr_outcome.passed:
-            return ScoutDecisionSchema(
-                verdict="SKIP",
-                reason=atr_outcome.reason or "",
-                pattern_detected=None,
-            )
-
-        volume_outcome = self._check_volume_gates(deps)
-        if not volume_outcome.passed:
-            return ScoutDecisionSchema(
-                verdict="SKIP",
-                reason=volume_outcome.reason or "",
-                pattern_detected=None,
-            )
-
-        pattern_outcome = self._check_pattern_criteria(deps)
-        if not pattern_outcome.passed:
-            return ScoutDecisionSchema(
-                verdict="SKIP",
-                reason=pattern_outcome.reason or "",
-                pattern_detected=None,
-            )
+        m = self._measure(deps)
+        criteria = self._criteria(deps, m)
+        gates = [
+            self._check_regime_gate(deps),
+            self._check_atr_gate(m),
+            self._check_volume_gates(m),
+        ]
+        pattern_outcome = self._check_pattern_criteria(m, criteria)
+        # Every gate and criterion is evaluated so the dashboard sees the whole
+        # bar; the verdict still comes from the first gate that rejects.
+        inspection = ScoutInspectionSchema(
+            readings=self._inspector.readings(m),
+            gates=self._inspector.gates(
+                m, [None if g.passed else g.reason or "" for g in gates]
+            ),
+            criteria=[self._criterion_check(c) for c in criteria],
+        )
+        for outcome in [*gates, pattern_outcome]:
+            if not outcome.passed:
+                return ScoutDecisionSchema(
+                    verdict="SKIP",
+                    reason=outcome.reason or "",
+                    pattern_detected=None,
+                    inspection=inspection,
+                )
         matched = pattern_outcome.matched
         if matched is None:
             # Contract of _check_pattern_criteria: passed=True implies matched.
@@ -116,6 +136,63 @@ class ScoutFilter:
             verdict="INTERESTING",
             reason=matched.reason,
             pattern_detected=matched.pattern_detected,
+            inspection=inspection,
+        )
+
+    def _measure(self, deps: ScoutDependenciesSchema) -> ScoutMeasurementsSchema:
+        ind = deps.indicators
+        candles = deps.recent_candles
+        return ScoutMeasurementsSchema(
+            regime=deps.volatility_regime.value,
+            price=deps.current_price,
+            atr_pct=self._atr_pct(ind, deps.current_price),
+            atr_threshold=self._effective_atr_threshold(deps.atr_pct_history),
+            vol_ratio=self._vol_ratio(ind),
+            alignment=self._ema_alignment(ind),
+            rsi=ind.rsi_14,
+            percent_b=ind.bollinger.percent_b if ind.bollinger else None,
+            macd_histogram=ind.macd.histogram if ind.macd else None,
+            body_ratio=self._candle_body_ratio(candles[-1]) if candles else None,
+            price_change_pct=self._compute_price_change_pct(candles),
+        )
+
+    def _criteria(
+        self, deps: ScoutDependenciesSchema, m: ScoutMeasurementsSchema
+    ) -> list[_CriterionOutcomeSchema]:
+        """The six pattern criteria in priority order, EXTREME admission applied."""
+        ind = deps.indicators
+        candles = deps.recent_candles
+        results = [
+            self._check_breakout(ind, m.vol_ratio),
+            self._check_trend_continuation(ind, m.vol_ratio, m.alignment, candles),
+            self._check_reversal(ind),
+            self._check_volume_spike(ind, m.vol_ratio, candles, m.alignment),
+            self._check_momentum_shift(ind, candles),
+            self._check_trend_pullback(candles, m.alignment),
+        ]
+        in_extreme = m.regime == "EXTREME"
+        return [
+            _CriterionOutcomeSchema(
+                pattern=pattern,
+                result=result,
+                allowed=not in_extreme
+                or self._regime_policy.extreme_pattern_allowed(
+                    deps.symbol_tier, result.pattern_detected
+                ),
+            )
+            for pattern, result in zip(_PATTERNS, results, strict=True)
+        ]
+
+    def _criterion_check(self, outcome: _CriterionOutcomeSchema) -> ScoutCheckSchema:
+        fired = outcome.result.verdict == "INTERESTING"
+        if not fired:
+            detail = self._inspector.requirement(outcome.pattern)
+        elif outcome.allowed:
+            detail = outcome.result.reason
+        else:
+            detail = f"{outcome.result.reason}; not allowed in the EXTREME regime"
+        return ScoutCheckSchema(
+            name=outcome.pattern, passed=fired and outcome.allowed, detail=detail
         )
 
     # ------------------------------------------------------------------
@@ -139,10 +216,7 @@ class ScoutFilter:
             )
         return _GATE_PASS
 
-    def _check_atr_gate(
-        self,
-        deps: ScoutDependenciesSchema,
-    ) -> _GateOutcomeSchema:
+    def _check_atr_gate(self, m: ScoutMeasurementsSchema) -> _GateOutcomeSchema:
         """ATR compression gate (adaptive per-symbol).
 
         Reject symbols where ATR is too small relative to price for viable
@@ -150,10 +224,9 @@ class ScoutFilter:
         symbol's own ATR% history) so quiet large-caps are not categorically
         blocked at a fixed global floor (see report_2026_04_05 Priority 3).
         """
-        atr_pct = self._atr_pct(deps.indicators, deps.current_price)
+        atr_pct, threshold = m.atr_pct, m.atr_threshold
         if atr_pct is None:
             return _GATE_PASS
-        threshold = self._effective_atr_threshold(deps.atr_pct_history)
         if atr_pct < threshold:
             return _GateOutcomeSchema(
                 passed=False,
@@ -164,13 +237,10 @@ class ScoutFilter:
             )
         return _GATE_PASS
 
-    def _check_volume_gates(
-        self,
-        deps: ScoutDependenciesSchema,
-    ) -> _GateOutcomeSchema:
+    def _check_volume_gates(self, m: ScoutMeasurementsSchema) -> _GateOutcomeSchema:
         """Hard volume floor (soft gate applied inside the pattern gate)."""
         cfg = self._cfg
-        vol_ratio = self._vol_ratio(deps.indicators)
+        vol_ratio = m.vol_ratio
         if vol_ratio is not None and vol_ratio < cfg.vol_ratio_hard_skip:
             return _GateOutcomeSchema(
                 passed=False,
@@ -183,39 +253,19 @@ class ScoutFilter:
 
     def _check_pattern_criteria(
         self,
-        deps: ScoutDependenciesSchema,
+        m: ScoutMeasurementsSchema,
+        criteria: list[_CriterionOutcomeSchema],
     ) -> _GateOutcomeSchema:
-        """Run the six pattern criteria plus the soft-volume fallback.
+        """First admitted criterion that fires, else the soft-volume fallback.
 
-        Returns ``passed=True`` with ``matched`` set to the first criterion
-        that fires (respecting the EXTREME allowed-pattern list).  Returns
-        ``passed=False`` when either the soft-volume floor is breached or
-        no criterion matches.
+        Returns ``passed=False`` when either the soft-volume floor is breached
+        or no criterion matches.
         """
         cfg = self._cfg
-        ind = deps.indicators
-        in_extreme = deps.volatility_regime.value == "EXTREME"
-        vol_ratio = self._vol_ratio(ind)
-        alignment = self._ema_alignment(ind)
-        candles = deps.recent_candles
-
-        checks = [
-            self._check_breakout(ind, vol_ratio),
-            self._check_trend_continuation(ind, vol_ratio, alignment, candles),
-            self._check_reversal(ind),
-            self._check_volume_spike(ind, vol_ratio, candles, alignment),
-            self._check_momentum_shift(ind, candles),
-            self._check_trend_pullback(candles, alignment),
-        ]
-
-        for check in checks:
-            if check.verdict == "INTERESTING":
-                if in_extreme and not self._regime_policy.extreme_pattern_allowed(
-                    deps.symbol_tier,
-                    check.pattern_detected,
-                ):
-                    continue
-                return _GateOutcomeSchema(passed=True, matched=check)
+        vol_ratio = m.vol_ratio
+        for outcome in criteria:
+            if outcome.result.verdict == "INTERESTING" and outcome.allowed:
+                return _GateOutcomeSchema(passed=True, matched=outcome.result)
 
         # --- Soft volume gate (no criterion matched) ---
         if vol_ratio is not None and vol_ratio < cfg.vol_ratio_soft_skip:

@@ -1,7 +1,7 @@
 Validate this potential setup on {{ timeframe }} {{ symbol }}.
 Symbol tier: {{ symbol_tier | default("TIER_2") }} | Min confidence: {{ tier_min_confidence | default("0.70") }}
 Leverage: {{ futures_leverage | default(5) }}x (liquidation ~{{ (100 / (futures_leverage | default(5))) | round(1) }}% from entry)
-Volatility regime: {{ volatility_regime }} | Confluence gate for this regime: {{ confluence_enter_min }} (report RAW 0-11 score; routing applies the gate)
+Volatility regime: {{ volatility_regime }} | Confluence gate for this regime: {{ confluence_enter_min }} (report RAW 0-12 score; routing applies the gate)
 
 STEP 1 — Review algorithm confluence signals for the detected direction:
 {% include "user/context/algorithm_confluence.j2" %}
@@ -11,10 +11,10 @@ LONG base score: {{ algorithm_confluence_long.score }}/{{ available_signals }}.
 {%- if algorithm_confluence_short %}
 SHORT base score: {{ algorithm_confluence_short.score }}/{{ available_signals }}.
 {%- endif %}
-{%- if available_signals < 8 %}
-Only {{ available_signals }} of 8 algorithm signals have data (order-flow signals FUND/OI/DIV are unavailable when order flow is down); missing signals score N and the gate above is scaled down to match.
+{%- if available_signals < 9 %}
+Only {{ available_signals }} of 9 algorithm signals have data (FUND/OI/DIV need order flow, TREND needs the daily trend); missing signals score N and the gate above is scaled down to match.
 {%- endif %}
-Add 0-3 discretionary points (order flow + price structure) to produce the final 0-11 confluence_score. Max achievable is {{ available_signals }} (algo base) + 3 (discretionary) = {{ max_confluence_score }}{% if max_confluence_score < 11 %}, below the schema cap of 11{% else %}, matching the schema cap{% endif %}.
+Add 0-3 discretionary points (order flow + price structure) to produce the final 0-12 confluence_score. Max achievable is {{ available_signals }} (algo base) + 3 (discretionary) = {{ max_confluence_score }}{% if max_confluence_score < 12 %}, below the schema cap of 12{% else %}, matching the schema cap{% endif %}.
 
 STEP 2 — Analyze market data:
 {% include "user/context/market_snapshot.j2" %}
@@ -22,6 +22,7 @@ STEP 2 — Analyze market data:
 HIGHER TIMEFRAME: {{ htf_trend }}
 A setup that fights the 1h trend (e.g. a SHORT while the 1h trend is LONG) needs visibly stronger confluence to justify; the routing layer already raises the entry bar by {{ counter_trend_gate_bump }} point(s) for counter-trend setups. Note in your reasoning whether your direction aligns with or opposes the 1h trend.
 {% endif %}
+{% include "user/context/daily_trend.j2" %}
 
 STEP 3 — Assess order flow:
 {% include "user/context/order_flow.j2" %}

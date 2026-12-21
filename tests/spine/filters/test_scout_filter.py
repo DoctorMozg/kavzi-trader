@@ -11,6 +11,7 @@ from kavzi_trader.domain.indicator_schemas import (
     VolumeAnalysisSchema,
 )
 from kavzi_trader.domain.risk_config import RiskConfigSchema
+from kavzi_trader.domain.scout_check import ScoutCheckSchema
 from kavzi_trader.domain.scout_dependencies import ScoutDependenciesSchema
 from kavzi_trader.domain.volatility_regime import VolatilityRegime
 from kavzi_trader.spine.filters.scout import ScoutFilter
@@ -1065,3 +1066,87 @@ async def test_trend_continuation_accepted_when_candles_confirm_alignment(
     result = await scout.run(deps)
     assert result.verdict == "INTERESTING"
     assert result.pattern_detected == "TREND_CONTINUATION"
+
+
+# ------------------------------------------------------------------
+# Inspection: every gate and criterion is reported, whatever the verdict
+# ------------------------------------------------------------------
+
+
+def _checks(checks: list[ScoutCheckSchema]) -> dict[str, bool]:
+    return {c.name: c.passed for c in checks}
+
+
+class TestScoutInspection:
+    @pytest.mark.asyncio
+    async def test_a_regime_skip_still_reports_every_gate_and_criterion(
+        self, scout: ScoutFilter
+    ) -> None:
+        # Breakout indicators, but EXTREME blocks TIER_2 before the pattern gate.
+        ind = _make_indicators(percent_b=Decimal("1.06"), vol_ratio=Decimal("1.5"))
+        deps = _make_deps(ind, regime=VolatilityRegime.EXTREME)
+
+        result = await scout.run(deps)
+
+        assert result.verdict == "SKIP"
+        assert result.inspection is not None
+        assert _checks(result.inspection.gates) == {
+            "Volatility regime": False,
+            "ATR not compressed": True,
+            "Volume floor": True,
+        }
+        assert len(result.inspection.criteria) == 6
+        assert "Volatility regime EXTREME" in result.inspection.gates[0].detail
+
+    @pytest.mark.asyncio
+    async def test_the_matched_criterion_passes_with_the_verdict_reason(
+        self, scout: ScoutFilter
+    ) -> None:
+        ind = _make_indicators(percent_b=Decimal("1.06"), vol_ratio=Decimal("1.5"))
+
+        result = await scout.run(_make_deps(ind))
+
+        assert result.verdict == "INTERESTING"
+        assert result.inspection is not None
+        passing = [c for c in result.inspection.criteria if c.passed]
+        # Both fire on these bars; the verdict takes the first by priority.
+        assert [c.name for c in passing] == ["BREAKOUT", "TREND_CONTINUATION"]
+        assert passing[0].detail == result.reason
+
+    @pytest.mark.asyncio
+    async def test_unmet_criteria_state_their_configured_requirement(
+        self, scout: ScoutFilter, cfg: ScoutConfigSchema
+    ) -> None:
+        result = await scout.run(_make_deps(_make_indicators()))
+
+        assert result.inspection is not None
+        reversal = next(c for c in result.inspection.criteria if c.name == "REVERSAL")
+        assert not reversal.passed
+        assert f"RSI < {cfg.reversal_rsi_oversold}" in reversal.detail
+
+    @pytest.mark.asyncio
+    async def test_a_pattern_barred_in_extreme_fires_but_does_not_pass(self) -> None:
+        cfg = ScoutConfigSchema(extreme_allowed_patterns=["BREAKOUT"])
+        scout = _make_scout(cfg, _OVERRIDE_ON)
+        ind = _make_indicators(rsi_14=Decimal(25), percent_b=Decimal("0.05"))
+
+        result = await scout.run(
+            _make_deps(ind, regime=VolatilityRegime.EXTREME, symbol_tier="TIER_2")
+        )
+
+        assert result.inspection is not None
+        reversal = next(c for c in result.inspection.criteria if c.name == "REVERSAL")
+        assert not reversal.passed
+        assert "not allowed in the EXTREME regime" in reversal.detail
+
+    @pytest.mark.asyncio
+    async def test_readings_show_what_the_scout_measured(
+        self, scout: ScoutFilter
+    ) -> None:
+        result = await scout.run(_make_deps(_make_indicators(rsi_14=Decimal(42))))
+
+        assert result.inspection is not None
+        readings = {r.name: r.value for r in result.inspection.readings}
+        assert readings["RSI 14"] == "42.0"
+        assert readings["EMA 20/50/200"] == "BULLISH"
+        assert readings["Price"] == "105"

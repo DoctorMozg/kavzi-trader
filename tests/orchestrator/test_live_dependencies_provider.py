@@ -10,12 +10,14 @@ from kavzi_trader.domain.algorithm_confluence import (
     DualConfluenceSchema,
 )
 from kavzi_trader.domain.candlestick import CandlestickSchema
+from kavzi_trader.domain.daily_trend import DailyTrendSchema
 from kavzi_trader.domain.indicator_schemas import TechnicalIndicatorsSchema
 from kavzi_trader.domain.state_schemas import AccountStateSchema
 from kavzi_trader.domain.volatility_regime import VolatilityRegime
 from kavzi_trader.external.cache import ExternalDataCache
 from kavzi_trader.external.schemas import SentimentSummarySchema
 from kavzi_trader.orchestrator.futures_config import FuturesConfigSchema
+from kavzi_trader.orchestrator.providers.daily_trend_tracker import DailyTrendTracker
 from kavzi_trader.orchestrator.providers.live_dependencies_provider import (
     ANALYSIS_CANDLES_COUNT,
     SCOUT_CANDLES_COUNT,
@@ -46,6 +48,7 @@ def _build_candle(minute: int) -> CandlestickSchema:
 def _make_provider(
     futures_config: FuturesConfigSchema | None = None,
     external_cache: ExternalDataCache | None = None,
+    trend_tracker: DailyTrendTracker | None = None,
 ) -> LiveDependenciesProvider:
     detector = Mock()
     detector.detect_regime.return_value = VolatilityRegimeSchema(
@@ -112,7 +115,33 @@ def _make_provider(
         timeframe="1m",
         futures_config=futures_config,
         external_cache=external_cache,
+        trend_tracker=trend_tracker,
     )
+
+
+@pytest.mark.asyncio
+async def test_daily_trend_reaches_confluence_and_both_deps() -> None:
+    trend = DailyTrendSchema.model_validate(
+        {
+            "state": "SHORT",
+            "upper": Decimal(110),
+            "lower": Decimal(90),
+            "mid": Decimal(100),
+            "lookback": 20,
+            "check_hours": 6,
+        }
+    )
+    tracker = Mock(spec=DailyTrendTracker)
+    tracker.current = AsyncMock(return_value=trend)
+    provider = _make_provider(trend_tracker=tracker)
+
+    analyst = await provider.get_analyst("BTCUSDT")
+    trader = await provider.get_trader("BTCUSDT")
+
+    assert analyst.daily_trend == trader.daily_trend == trend
+    calc = provider._confluence
+    assert isinstance(calc, Mock)
+    assert calc.evaluate_both.call_args.args[-1] == trend
 
 
 @pytest.mark.asyncio

@@ -36,10 +36,10 @@ function useMessageRate(): number {
 function Stat({ label, hint, value, warn }: { label: string; hint: string; value: string; warn?: boolean }) {
   return (
     <div>
-      <div className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+      <div className="label text-muted-foreground">
         <Hint content={hint}>{label}</Hint>
       </div>
-      <div className={cn("text-lg font-semibold tabular-nums", warn && "text-warn")}>{value}</div>
+      <div className={cn("font-display text-lg font-semibold [font-variation-settings:'wdth'_78]", warn && "text-warn")}>{value}</div>
     </div>
   );
 }
@@ -60,7 +60,7 @@ export function SystemPanel() {
         {loops?.length ? (
           loops.map((loop) => (
             <Hint key={loop} plain content={LOOP_HINT[loop] ?? "Running loop"}>
-              <Badge tone="green">{loop}</Badge>
+              <Badge tone="ok">{loop}</Badge>
             </Hint>
           ))
         ) : (

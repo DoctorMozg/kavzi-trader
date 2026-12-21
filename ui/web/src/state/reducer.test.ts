@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type {
   Account,
+  BrainTrend,
   Candle,
   ClosedPosition,
   Decision,
   EventMessage,
   SnapshotMessage,
+  Stage,
   Trade,
   TrendState,
   UiEventPayload,
@@ -21,17 +23,19 @@ const candle = (t: number, close = "1"): Candle => ({
   volume: "10",
 });
 
-const decision = (n: number): Decision => ({
+const decision = (n: number, stage: Stage = "filter", symbol = "BTCUSDT"): Decision => ({
   type: "decision",
   event_id: `d${n}`,
   ts_ms: n,
-  symbol: "BTCUSDT",
-  stage: "scout",
+  symbol,
+  stage,
   verdict: "SKIP",
   summary: `d${n}`,
   reasoning: null,
   confidence: null,
   latency_ms: null,
+  facts: [],
+  checks: [],
 });
 
 const trade = (n: number): Trade => ({
@@ -90,6 +94,7 @@ const snapshot = (seq: number, over: Partial<SnapshotMessage["snapshot"]> = {}):
     decisions: [],
     trades: [],
     trend: null,
+    brain_trends: [],
     ...over,
   },
 });
@@ -188,6 +193,28 @@ describe("events", () => {
     expect(applyMessage(s, snapshot(21)).trend).toBeNull();
   });
 
+  it("keeps the latest brain trend per coin and restores them from a snapshot", () => {
+    const brain = (symbol: string, state: BrainTrend["state"]): BrainTrend => ({
+      type: "brain_trend",
+      ts_ms: 0,
+      symbol,
+      state,
+      upper: 110,
+      mid: 100,
+      lower: 90,
+      lookback: 20,
+      check_hours: 6,
+      next_check_ms: 0,
+    });
+    let s = applyMessage(seeded(), ev(11, brain("BTCUSDT", "FLAT")));
+    s = applyMessage(s, ev(12, brain("ETHUSDT", "LONG")));
+    s = applyMessage(s, ev(13, brain("BTCUSDT", "SHORT")));
+    expect(s.brainTrends.BTCUSDT?.state).toBe("SHORT");
+    expect(s.brainTrends.ETHUSDT?.state).toBe("LONG");
+    const restored = applyMessage(s, snapshot(20, { brain_trends: [brain("SOLUSDT", "LONG")] }));
+    expect(Object.keys(restored.brainTrends)).toEqual(["SOLUSDT"]);
+  });
+
   it("replaces the previous account instead of merging", () => {
     const first = { ...account("1000"), prices: { BTCUSDT: "1" }, running_loops: ["a"] };
     let s = applyMessage(seeded(), ev(11, first));
@@ -206,6 +233,24 @@ describe("events", () => {
     for (let i = 0; i < cap + 3; i++) s = applyMessage(s, ev(11 + i, make(i)));
     expect(s[key]).toHaveLength(cap);
     expect(s[key][0]?.ts_ms).toBe(3);
+  });
+});
+
+describe("pipeline stage history", () => {
+  it("keeps the newest entries per coin and stage, apart from the shared cap", () => {
+    let s = seeded();
+    let seq = 11;
+    for (let i = 0; i < CAPS.stageHistory + 2; i++) s = applyMessage(s, ev(seq++, decision(i, "scout")));
+    s = applyMessage(s, ev(seq++, decision(1000, "trader")));
+    s = applyMessage(s, ev(seq++, decision(1001, "scout", "ETHUSDT")));
+    for (let i = 0; i < CAPS.decisions + 1; i++) s = applyMessage(s, ev(seq++, decision(2000 + i)));
+
+    const btcScout = s.decisions.filter((d) => d.symbol === "BTCUSDT" && d.stage === "scout");
+    expect(btcScout).toHaveLength(CAPS.stageHistory);
+    expect(btcScout[0]?.ts_ms).toBe(2);
+    expect(s.decisions.filter((d) => d.stage === "trader").map((d) => d.ts_ms)).toEqual([1000]);
+    expect(s.decisions.filter((d) => d.symbol === "ETHUSDT")).toHaveLength(1);
+    expect(s.decisions.filter((d) => d.stage === "filter")).toHaveLength(CAPS.decisions);
   });
 });
 

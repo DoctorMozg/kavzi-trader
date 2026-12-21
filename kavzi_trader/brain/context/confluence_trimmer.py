@@ -19,6 +19,7 @@ class ConfluenceBlockDict(TypedDict):
     oi_supports_direction: bool
     oi_funding_divergence: bool
     volume_spike: bool
+    trend_aligned: bool
     score: int
     available_signals: NotRequired[int]
 

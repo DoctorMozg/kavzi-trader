@@ -72,6 +72,81 @@
       "title": "UiAccountEventSchema",
       "type": "object"
     },
+    "UiBrainTrendEventSchema": {
+      "description": "Daily Donchian state the LLM pipeline scores, one coin per event.",
+      "properties": {
+        "check_hours": {
+          "maximum": 24,
+          "minimum": 1,
+          "title": "Check Hours",
+          "type": "integer"
+        },
+        "lookback": {
+          "minimum": 1,
+          "title": "Lookback",
+          "type": "integer"
+        },
+        "lower": {
+          "exclusiveMinimum": 0,
+          "title": "Lower",
+          "type": "number"
+        },
+        "mid": {
+          "exclusiveMinimum": 0,
+          "title": "Mid",
+          "type": "number"
+        },
+        "next_check_ms": {
+          "minimum": 0,
+          "title": "Next Check Ms",
+          "type": "integer"
+        },
+        "state": {
+          "enum": [
+            "LONG",
+            "FLAT",
+            "SHORT"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "symbol": {
+          "minLength": 1,
+          "title": "Symbol",
+          "type": "string"
+        },
+        "ts_ms": {
+          "minimum": 0,
+          "title": "Ts Ms",
+          "type": "integer"
+        },
+        "type": {
+          "const": "brain_trend",
+          "default": "brain_trend",
+          "title": "Type",
+          "type": "string"
+        },
+        "upper": {
+          "exclusiveMinimum": 0,
+          "title": "Upper",
+          "type": "number"
+        }
+      },
+      "required": [
+        "type",
+        "ts_ms",
+        "symbol",
+        "state",
+        "upper",
+        "mid",
+        "lower",
+        "lookback",
+        "check_hours",
+        "next_check_ms"
+      ],
+      "title": "UiBrainTrendEventSchema",
+      "type": "object"
+    },
     "UiCandleSchema": {
       "properties": {
         "close": {
@@ -153,9 +228,50 @@
       "title": "UiCandlesEventSchema",
       "type": "object"
     },
+    "UiDecisionCheckSchema": {
+      "description": "A gate or criterion a stage evaluated, and whether it passed.",
+      "properties": {
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "gate",
+            "criterion"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "passed",
+        "detail"
+      ],
+      "title": "UiDecisionCheckSchema",
+      "type": "object"
+    },
     "UiDecisionEventSchema": {
       "description": "One step of the Scout -> Analyst -> Trader pipeline or a position action.",
       "properties": {
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/UiDecisionCheckSchema"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
         "confidence": {
           "anyOf": [
             {
@@ -173,6 +289,13 @@
         "event_id": {
           "title": "Event Id",
           "type": "string"
+        },
+        "facts": {
+          "items": {
+            "$ref": "#/$defs/UiDecisionFactSchema"
+          },
+          "title": "Facts",
+          "type": "array"
         },
         "latency_ms": {
           "anyOf": [
@@ -248,15 +371,38 @@
         "summary",
         "reasoning",
         "confidence",
-        "latency_ms"
+        "latency_ms",
+        "facts",
+        "checks"
       ],
       "title": "UiDecisionEventSchema",
+      "type": "object"
+    },
+    "UiDecisionFactSchema": {
+      "description": "A labelled value a stage saw or produced, e.g. \"RSI 14\" = \"42.0\".",
+      "properties": {
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "value"
+      ],
+      "title": "UiDecisionFactSchema",
       "type": "object"
     },
     "UiEvent": {
       "discriminator": {
         "mapping": {
           "account": "#/$defs/UiAccountEventSchema",
+          "brain_trend": "#/$defs/UiBrainTrendEventSchema",
           "candles": "#/$defs/UiCandlesEventSchema",
           "decision": "#/$defs/UiDecisionEventSchema",
           "position_closed": "#/$defs/UiPositionClosedEventSchema",
@@ -283,6 +429,9 @@
         },
         {
           "$ref": "#/$defs/UiTrendStateEventSchema"
+        },
+        {
+          "$ref": "#/$defs/UiBrainTrendEventSchema"
         }
       ]
     },
@@ -523,6 +672,13 @@
           ],
           "default": null
         },
+        "brain_trends": {
+          "items": {
+            "$ref": "#/$defs/UiBrainTrendEventSchema"
+          },
+          "title": "Brain Trends",
+          "type": "array"
+        },
         "candle_interval": {
           "anyOf": [
             {
@@ -585,7 +741,8 @@
         "closed_positions",
         "candles",
         "candle_interval",
-        "trend"
+        "trend",
+        "brain_trends"
       ],
       "title": "UiSnapshotSchema",
       "type": "object"

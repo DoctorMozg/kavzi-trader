@@ -11,11 +11,11 @@ type ChartView = "daily" | "intraday";
 function ViewToggle({ value, onChange }: { value: ChartView; onChange: (view: ChartView) => void }) {
   const interval = useStore((s) => s.data.candleInterval) ?? "intraday";
   const views: [ChartView, string][] = [
-    ["daily", "1D trend"],
     ["intraday", interval],
+    ["daily", "1D trend"],
   ];
   return (
-    <div className="flex rounded border text-xs">
+    <div className="label flex rounded-sm border">
       {views.map(([view, label]) => (
         <button
           key={view}
@@ -23,7 +23,7 @@ function ViewToggle({ value, onChange }: { value: ChartView; onChange: (view: Ch
           onClick={() => onChange(view)}
           className={
             view === value
-              ? "bg-muted px-2 py-0.5 text-foreground"
+              ? "bg-foreground px-2 py-0.5 text-background"
               : "px-2 py-0.5 text-muted-foreground hover:text-foreground"
           }
         >
@@ -51,7 +51,7 @@ export function ChartPanel() {
   const symbols = useSymbols();
   const symbol = useSelectedSymbol();
   const selectSymbol = useStore((s) => s.selectSymbol);
-  const [view, setView] = useState<ChartView>("daily");
+  const [view, setView] = useState<ChartView>("intraday");
 
   return (
     <Panel>
@@ -62,7 +62,7 @@ export function ChartPanel() {
           {symbol && <LastPrice symbol={symbol} />}
         </div>
       </PanelHeader>
-      <div className="h-[clamp(320px,50vh,760px)]">
+      <div className={view === "intraday" ? "h-[clamp(520px,68vh,860px)]" : "h-[clamp(320px,50vh,760px)]"}>
         {symbol ? (
           view === "daily" ? (
             <DailyChart symbol={symbol} />

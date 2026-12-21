@@ -16,6 +16,7 @@ def _block(score: int) -> ConfluenceBlockDict:
         oi_supports_direction=False,
         oi_funding_divergence=False,
         volume_spike=False,
+        trend_aligned=False,
         score=score,
     )
 

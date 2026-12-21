@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from kavzi_trader.domain.algorithm_confluence import DualConfluenceSchema
 from kavzi_trader.domain.candlestick import CandlestickSchema
+from kavzi_trader.domain.daily_trend import DailyTrendSchema
 from kavzi_trader.domain.indicator_schemas import TechnicalIndicatorsSchema
 from kavzi_trader.domain.state_schemas import AccountStateSchema, PositionSchema
 from kavzi_trader.domain.volatility_regime import VolatilityRegime
@@ -27,6 +28,7 @@ class AnalystDependenciesSchema(BaseModel):
     algorithm_confluence: Annotated[DualConfluenceSchema, Field(...)]
     volatility_regime: Annotated[VolatilityRegime, Field(...)]
     htf_trend: Annotated[HtfTrendSchema | None, Field(default=None)]
+    daily_trend: Annotated[DailyTrendSchema | None, Field(default=None)]
     leverage: Annotated[int, Field(default=5, ge=1, le=125)]
     sentiment_summary: Annotated[
         SentimentSummarySchema | None,
@@ -52,6 +54,7 @@ class TradingDependenciesSchema(BaseModel):
     algorithm_confluence: Annotated[DualConfluenceSchema, Field(...)]
     volatility_regime: Annotated[VolatilityRegime, Field(...)]
     htf_trend: Annotated[HtfTrendSchema | None, Field(default=None)]
+    daily_trend: Annotated[DailyTrendSchema | None, Field(default=None)]
     account_state: Annotated[AccountStateSchema, Field(...)]
     open_positions: Annotated[list[PositionSchema], Field(default_factory=list)]
     leverage: Annotated[int, Field(default=5, ge=1, le=125)]

@@ -18,7 +18,7 @@ export function DecisionItem({ decision }: { decision: Decision }) {
         <Hint content={STAGE_HINT[decision.stage]} plain>
           <Badge tone={STAGE_TONE[decision.stage]}>{decision.stage}</Badge>
         </Hint>
-        <span className="font-semibold uppercase tracking-wide">{decision.verdict}</span>
+        <span className="label text-foreground">{decision.verdict}</span>
         {latencyMs !== null && (
           <Hint content="Model response time for this step" className="ml-auto tabular-nums text-muted-foreground" plain>
             {latencyMs} ms
@@ -28,8 +28,8 @@ export function DecisionItem({ decision }: { decision: Decision }) {
       <p className="mt-1 text-[13px] leading-snug text-foreground/90">{decision.summary}</p>
       {confidence !== null && (
         <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted-foreground">
-          <div className="h-1 w-24 overflow-hidden rounded-full bg-muted">
-            <div className="h-full bg-sky-400" style={{ width: `${confidence * 100}%` }} />
+          <div className="h-1 w-24 overflow-hidden bg-muted">
+            <div className="h-full bg-read" style={{ width: `${confidence * 100}%` }} />
           </div>
           <Hint content="The model's own confidence in this verdict, 0 to 100%" className="tabular-nums">
             {Math.round(confidence * 100)}%
@@ -43,11 +43,11 @@ export function DecisionItem({ decision }: { decision: Decision }) {
             onClick={() => setOpen(!open)}
             className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground"
           >
-            <ChevronRight className={cn("size-3 transition-transform", open && "rotate-90")} />
+            <ChevronRight className={cn("size-3 transition-transform duration-(--dur-dash)", open && "rotate-90")} />
             Reasoning
           </button>
           {open && (
-            <p className="animate-in fade-in mt-1 whitespace-pre-wrap rounded bg-muted/50 p-2 text-xs leading-relaxed text-muted-foreground">
+            <p className="animate-in fade-in mt-1 whitespace-pre-wrap rounded-sm bg-muted p-2 text-xs leading-relaxed text-muted-foreground">
               {reasoning}
             </p>
           )}
